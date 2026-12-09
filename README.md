@@ -145,7 +145,7 @@ extension and the WhatsApp tab.
 | `extension/content.js` | Reads the chat, draws the buttons and the panel |
 | `extension/background.js` | Prompts and provider calls |
 | `extension/options.*` | Settings page |
-| `extension/icons/` | Logo (`logo.svg`) and PNG icons |
+| `extension/icons/` | Logo (`logo.png`, 1024 px) and PNG icons |
 | `native-host/host.py` | Native messaging host that runs `claude -p` |
 | `native-host/install.sh` | Registers the host with each browser |
 
