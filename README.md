@@ -21,6 +21,9 @@
 - **Summarize since a date.** The 📅 button takes a date and time, with
   shortcuts for today, yesterday and the last 7 days. The extension scrolls
   up until it reaches that date, up to 2000 messages.
+- **Explain a message.** Point at any message and click the small logo
+  beside it. The extension explains that message using up to 20 messages
+  before it and 5 after, then takes follow-up questions about it.
 - **Jump to the source.** Each point in a summary ends with ↗ buttons. Click
   one to scroll to that message and highlight it.
 - **Ask follow-up questions.** Type a question under the summary, such as
@@ -106,7 +109,7 @@ Click the toolbar icon to open the options.
 ## Privacy
 
 - The extension reads the open chat in your browser. It sends messages out
-  only when you click Summarize or ask a question.
+  only when you click Summarize, explain a message or ask a question.
 - It sends them to the provider you chose: Anthropic, through your
   Claude Code login, or Google, through the Gemini API. Their terms apply.
 - Nothing goes to any other server. The extension has no analytics.

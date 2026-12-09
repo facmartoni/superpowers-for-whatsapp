@@ -142,6 +142,25 @@
     return n.label ? `…${d.slice(-4)} (${n.label})` : `…${d.slice(-4)}`;
   }
 
+  // Merge the push name and label seen on a message into names.
+  function rememberNames(names, msg) {
+    if (!msg.pushName && !msg.label) return;
+    const key = digitsOf(msg.author);
+    const prev = names.get(key) || {};
+    names.set(key, { pushName: prev.pushName || msg.pushName, label: prev.label || msg.label });
+  }
+
+  // Messages in chat order: later messages in a run carry no author,
+  // captionless media no date. Take them from the message before.
+  function fillGaps(messages) {
+    let last = { author: "?", date: "", time: "" };
+    for (const m of messages) {
+      if (m.author === "?") m.author = last.author;
+      if (!m.date) { m.date = last.date; m.time = m.time || last.time; }
+      last = m;
+    }
+  }
+
   // WhatsApp writes dates in the phone's locale (12/8/2026 may be D/M or M/D).
   // Pick the field order under which every sample is a valid date and the
   // newest one is closest to now without being in the future.
@@ -224,13 +243,7 @@
         const msg = parseRow(row, "");
         if (!msg) continue; // not rendered yet, or a system notice
         msg.hasMeta = !!msg.date;
-        if (msg.pushName || msg.label) {
-          const prev = names.get(digitsOf(msg.author)) || {};
-          names.set(digitsOf(msg.author), {
-            pushName: prev.pushName || msg.pushName,
-            label: prev.label || msg.label,
-          });
-        }
+        rememberNames(names, msg);
         collected.set(id, msg);
       }
     };
@@ -286,18 +299,12 @@
       scroller.scrollTop = scroller.scrollHeight;
     }
 
-    // Put messages in chat order, then fill in what headerless rows lack:
-    // later messages in a run carry no author, captionless media no date.
+    // Put messages in chat order, then fill in what headerless rows lack.
     const order = new Map(messageRows(main).map((r, i) => [r.getAttribute("data-id"), i]));
     let messages = [...collected.values()].sort(
       (a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1)
     );
-    let last = { author: "?", date: "", time: "" };
-    for (const m of messages) {
-      if (m.author === "?") m.author = last.author;
-      if (!m.date) { m.date = last.date; m.time = m.time || last.time; }
-      last = m;
-    }
+    fillGaps(messages);
 
     if (since != null) {
       const parse = makeDateParser(messages.map((m) => m.date));
@@ -368,7 +375,7 @@
 
   // The conversation behind the open panel. history holds the summary as the
   // first assistant turn, then each question and answer.
-  let convo = null; // { chat, messages, refIds, history: [{ role, content }] }
+  let convo = null; // { chat, messages, refIds, focus?, history: [{ role, content }] }
 
   function ensurePanel() {
     let panel = document.getElementById(PANEL_ID);
@@ -397,7 +404,7 @@
       convo = null;
     };
     panel.querySelector(".was-body").addEventListener("click", (e) => {
-      const b = e.target.closest(".was-ref");
+      const b = e.target.closest("[data-ref]");
       if (b) goToMessage(Number(b.dataset.ref));
     });
     const copyBtn = panel.querySelector(".was-copy");
@@ -624,7 +631,7 @@
     const answerEl = addTurn("assistant", { text: "Thinking…", pending: true });
     try {
       const res = await streamRequest(
-        { type: "ask", chat: c.chat, messages: c.messages, history: c.history, question },
+        { type: "ask", chat: c.chat, messages: c.messages, focus: c.focus, history: c.history, question },
         (text) => {
           if (!answerEl) return;
           setTurn(answerEl, text ? { md: text } : { text: "Thinking…", pending: true });
@@ -641,6 +648,185 @@
       document.querySelector(`#${PANEL_ID} .was-ask textarea`)?.focus();
     }
   }
+
+  // ---------- Explain one message ----------
+  // A small logo button sits beside the message under the mouse. Clicking it
+  // explains that message using the messages around it, then the ask box
+  // takes follow-up questions about it.
+
+  const MSG_BTN_ID = "was-msg-btn";
+  const CONTEXT_BEFORE = 20;
+  const CONTEXT_AFTER = 5;
+  let hoverRow = null;
+
+  // Messages parsed so far, by data-id. WhatsApp renders a row's content
+  // only near the viewport, so rows the user scrolled past are kept here.
+  const seen = new Map();
+
+  function harvestSeen(main) {
+    for (const row of messageRows(main)) {
+      const m = parseRow(row, "");
+      if (m) seen.set(m.id, m);
+    }
+    if (seen.size > 5000) [...seen.keys()].slice(0, 1000).forEach((k) => seen.delete(k));
+  }
+
+  // The target message plus the messages around it. If too few earlier
+  // messages are known, read a few screens up, then scroll back so the
+  // target sits where it was.
+  async function contextAround(target) {
+    const main = mainPane();
+    const id = target.getAttribute("data-id");
+    const around = () => {
+      const rows = messageRows(main);
+      const idx = rows.findIndex((r) => r.getAttribute("data-id") === id);
+      if (idx < 0) return [];
+      // Read further back than needed so headerless rows find their author.
+      return rows.slice(Math.max(0, idx - CONTEXT_BEFORE * 3), idx + CONTEXT_AFTER * 3 + 1);
+    };
+    const earlier = () => {
+      const w = around();
+      const i = w.findIndex((r) => r.getAttribute("data-id") === id);
+      return w.slice(0, i).filter((r) => seen.has(r.getAttribute("data-id"))).length;
+    };
+    harvestSeen(main);
+    const scroller = scrollContainerOf(target);
+    if (scroller && earlier() < CONTEXT_BEFORE) {
+      const anchor = target.getBoundingClientRect().top;
+      for (let i = 0; i < 4 && earlier() < CONTEXT_BEFORE && scroller.scrollTop > 0; i++) {
+        scroller.scrollTop -= scroller.clientHeight * 0.8;
+        await sleep(250);
+        harvestSeen(main);
+      }
+      const row = main.querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (row) scroller.scrollTop += row.getBoundingClientRect().top - anchor;
+    }
+
+    const names = new Map();
+    const list = around()
+      .map((r) => seen.get(r.getAttribute("data-id")))
+      .filter(Boolean)
+      .map((m) => ({ ...m })); // fillGaps edits in place; keep the cache raw
+    list.forEach((m) => rememberNames(names, m));
+    fillGaps(list);
+    const t = list.findIndex((m) => m.id === id);
+    if (t < 0) return null;
+    const picked = list.slice(Math.max(0, t - CONTEXT_BEFORE), t + CONTEXT_AFTER + 1);
+    const messages = picked.map((m, i) => ({
+      id: m.id,
+      ref: i + 1,
+      time: m.time,
+      author: displayName(m.author, names),
+      text: m.text,
+    }));
+    return { messages, focus: picked.indexOf(list[t]) + 1, chat: chatTitle() };
+  }
+
+  function quoteHtml(m, ref) {
+    const text = m.text.length > 280 ? `${m.text.slice(0, 280)}…` : m.text;
+    return `<blockquote class="was-quote" data-ref="${ref}" title="Go to message"><b>${escapeHtml(
+      m.author
+    )}</b> ${escapeHtml(text)}</blockquote>`;
+  }
+
+  async function onExplain(row) {
+    if (busy) return;
+    setBusy(true);
+    hideMsgButton();
+    document.getElementById(POP_ID)?.remove();
+    const ctx = await contextAround(row).catch(() => null);
+    if (!ctx) return setBusy(false);
+    const { messages, focus, chat } = ctx;
+    const target = messages[focus - 1];
+    const quote = quoteHtml(target, focus);
+    const title = `Explain: ${target.author}`;
+    const payload = messages.map(({ id, ...m }) => m);
+    convo = { chat, messages: payload, refIds: messages.map((m) => m.id), focus, history: [] };
+    try {
+      showPanel({ title, html: quote, meta: "Thinking…" });
+      const res = await streamRequest({ type: "explain", chat, messages: payload, focus }, (text) =>
+        showPanel({ title, html: quote + renderMarkdown(text), meta: "Writing…" })
+      );
+      if (!res?.ok) throw new Error(res?.error || "Unknown error");
+      convo.history.push({ role: "assistant", content: res.text });
+      showPanel({
+        title,
+        html: quote + renderMarkdown(res.text),
+        meta: `${messages.length} messages of context · via ${res.provider}`,
+      });
+    } catch (e) {
+      convo = null;
+      showPanel({ title: "Explain failed", body: String(e.message || e), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function msgButton() {
+    let btn = document.getElementById(MSG_BTN_ID);
+    if (btn) return btn;
+    btn = document.createElement("button");
+    btn.id = MSG_BTN_ID;
+    btn.type = "button";
+    btn.title = "Explain this message";
+    btn.setAttribute("aria-label", "Explain this message");
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = api.runtime.getURL("icons/icon-32.png");
+    btn.appendChild(img);
+    btn.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in WhatsApp
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (hoverRow && document.contains(hoverRow)) onExplain(hoverRow);
+    });
+    btn.addEventListener("mouseleave", (e) => {
+      if (!hoverRow?.contains(e.relatedTarget)) hideMsgButton();
+    });
+    document.body.appendChild(btn);
+    return btn;
+  }
+
+  function hideMsgButton() {
+    hoverRow = null;
+    document.getElementById(MSG_BTN_ID)?.classList.remove("was-show");
+  }
+
+  // Place the button beside the top of the bubble, on the side away from
+  // the bubble's tail: right of incoming messages, left of outgoing ones.
+  function showMsgButton(row) {
+    const bubble = row.querySelector("[data-testid='msg-container']");
+    const main = mainPane();
+    if (!bubble || !main || !parseRow(row, "")) return hideMsgButton();
+    hoverRow = row;
+    const btn = msgButton();
+    const b = bubble.getBoundingClientRect();
+    const m = main.getBoundingClientRect();
+    const outgoing = b.left + b.width / 2 > m.left + m.width / 2;
+    // WhatsApp's own hover buttons sit beside the middle of short bubbles.
+    const gap = b.height < 72 ? 40 : 8;
+    const size = 26;
+    const x = outgoing ? b.left - gap - size : b.right + gap;
+    const y = Math.max(m.top + 4, b.top + 2);
+    btn.style.left = `${Math.round(x)}px`;
+    btn.style.top = `${Math.round(y)}px`;
+    btn.classList.add("was-show");
+  }
+
+  document.addEventListener(
+    "mouseover",
+    (e) => {
+      if (e.target.closest?.(`#${MSG_BTN_ID}`)) return;
+      const main = mainPane();
+      let row = main && main.contains(e.target) ? e.target.closest("[data-id]") : null;
+      // Rows can nest [data-id] elements; the outermost one is the message.
+      while (row?.parentElement?.closest("[data-id]")) row = row.parentElement.closest("[data-id]");
+      if (!row) return hideMsgButton();
+      if (row !== hoverRow) showMsgButton(row);
+    },
+    true
+  );
+  // The button is fixed, so hide it when the chat scrolls under it.
+  document.addEventListener("scroll", () => hideMsgButton(), true);
 
   // <input type="datetime-local"> value for a Date, in local time.
   const toLocalInput = (d) =>
@@ -716,6 +902,8 @@
     setTimeout(() => {
       scheduled = false;
       ensureButton();
+      const main = mainPane();
+      if (main) harvestSeen(main);
     }, 800);
   }).observe(document.body, { childList: true, subtree: true });
   ensureButton();

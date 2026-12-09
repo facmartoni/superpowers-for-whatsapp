@@ -203,3 +203,40 @@
 }
 #was-summary-panel .was-ask button:hover { background: var(--wsp-accent-hover); color: #fff; }
 #was-summary-panel .was-ask button:disabled { opacity: 0.5; cursor: progress; }
+
+/* Explain button beside the message under the mouse. */
+#was-msg-btn {
+  position: fixed;
+  z-index: 9998;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #3b4a54;
+  border-radius: 50%;
+  background: #202c33;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s, transform 0.12s, border-color 0.12s;
+}
+#was-msg-btn.was-show { opacity: 1; pointer-events: auto; }
+#was-msg-btn:hover { border-color: var(--wsp-accent); transform: scale(1.1); }
+#was-msg-btn img { width: 18px; height: 18px; display: block; }
+
+/* The explained message, quoted at the top of the panel. */
+#was-summary-panel .was-quote {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--wsp-accent);
+  border-radius: 4px;
+  background: #1f2c33;
+  color: #d1d7db;
+  font-size: 13px;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+#was-summary-panel .was-quote b { color: var(--wsp-accent); font-weight: 600; }
