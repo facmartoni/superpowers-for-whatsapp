@@ -389,9 +389,11 @@
 
     const form = panel.querySelector(".was-ask");
     const input = form.querySelector("textarea");
+    // box-sizing is border-box, so add the borders to scrollHeight.
     const grow = () => {
       input.style.height = "auto";
-      input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+      const borders = input.offsetHeight - input.clientHeight;
+      input.style.height = `${Math.min(input.scrollHeight + borders, 120)}px`;
     };
     input.addEventListener("input", grow);
     input.addEventListener("keydown", (e) => {
@@ -436,6 +438,14 @@
     else summary.textContent = body || "";
     if (!keepThread) panel.querySelector(".was-thread").textContent = "";
     panel.querySelector(".was-ask").hidden = !convo;
+  }
+
+  // Follow streamed text unless the user scrolled up to read.
+  function keepScrolledDown() {
+    const body = document.querySelector(`#${PANEL_ID} .was-body`);
+    if (body && body.scrollHeight - body.scrollTop - body.clientHeight < 80) {
+      body.scrollTop = body.scrollHeight;
+    }
   }
 
   function addTurn(role, { md, text, error, pending }) {
@@ -493,6 +503,43 @@
     setTimeout(() => row.classList.remove("was-flash"), 2200);
   }
 
+  // Sends a request to the background worker and streams the reply.
+  // onText(fullTextSoFar) runs as text arrives, at most once per frame.
+  function streamRequest(msg, onText) {
+    return new Promise((resolve) => {
+      const port = api.runtime.connect({ name: "stream" });
+      let text = "";
+      let frame = 0;
+      let settled = false;
+      const flush = () => {
+        frame = 0;
+        onText(text);
+      };
+      const finish = (res) => {
+        if (settled) return;
+        settled = true;
+        if (frame) cancelAnimationFrame(frame);
+        port.disconnect();
+        resolve(res);
+      };
+      port.onMessage.addListener((m) => {
+        if (m.type === "delta") {
+          text += m.text;
+          if (!frame) frame = requestAnimationFrame(flush);
+        } else if (m.type === "reset") {
+          text = "";
+          flush();
+        } else if (m.type === "done") {
+          finish(m);
+        }
+      });
+      port.onDisconnect.addListener(() =>
+        finish({ ok: false, error: "Extension was reloaded. Reload this tab." })
+      );
+      port.postMessage(msg);
+    });
+  }
+
   function setBusy(on) {
     busy = on;
     document.getElementById(BAR_ID)?.classList.toggle("was-busy", on);
@@ -520,14 +567,15 @@
       showPanel({ title: "Summarizing…", body: `Sending ${messages.length} messages to the model…` });
 
       const payload = messages.map(({ id, ...m }) => m);
-      const res = await api.runtime.sendMessage({ type: "summarize", chat, messages: payload });
+      const refIds = messages.map((m) => m.id);
+      const title = chat ? `Summary: ${chat}` : "Summary";
+      // Refs work while streaming, so set the conversation up front.
+      convo = { chat, messages: payload, refIds, history: [] };
+      const res = await streamRequest({ type: "summarize", chat, messages: payload }, (text) =>
+        showPanel({ title, html: renderMarkdown(text), meta: "Writing…" })
+      );
       if (!res?.ok) throw new Error(res?.error || "Unknown error");
-      convo = {
-        chat,
-        messages: payload,
-        refIds: messages.map((m) => m.id),
-        history: [{ role: "assistant", content: res.summary }],
-      };
+      convo.history.push({ role: "assistant", content: res.text });
       const label =
         since != null
           ? `${messages.length} messages since ${fmtDate(since)}`
@@ -535,11 +583,12 @@
             ? `${messages.length} of ${unread} unread`
             : `last ${messages.length} messages`;
       showPanel({
-        title: chat ? `Summary: ${chat}` : "Summary",
-        html: renderMarkdown(res.summary),
+        title,
+        html: renderMarkdown(res.text),
         meta: `${label} · via ${res.provider}`,
       });
     } catch (e) {
+      convo = null;
       showPanel({ title: "Summary failed", body: String(e.message || e), error: true });
     } finally {
       setBusy(false);
@@ -552,16 +601,17 @@
     addTurn("user", { text: question });
     const answerEl = addTurn("assistant", { text: "Thinking…", pending: true });
     try {
-      const res = await api.runtime.sendMessage({
-        type: "ask",
-        chat: c.chat,
-        messages: c.messages,
-        history: c.history,
-        question,
-      });
+      const res = await streamRequest(
+        { type: "ask", chat: c.chat, messages: c.messages, history: c.history, question },
+        (text) => {
+          if (!answerEl) return;
+          setTurn(answerEl, text ? { md: text } : { text: "Thinking…", pending: true });
+          keepScrolledDown();
+        }
+      );
       if (!res?.ok) throw new Error(res?.error || "Unknown error");
-      c.history.push({ role: "user", content: question }, { role: "assistant", content: res.answer });
-      if (answerEl) setTurn(answerEl, { md: res.answer });
+      c.history.push({ role: "user", content: question }, { role: "assistant", content: res.text });
+      if (answerEl) setTurn(answerEl, { md: res.text });
     } catch (e) {
       if (answerEl) setTurn(answerEl, { text: String(e.message || e), error: true });
     } finally {

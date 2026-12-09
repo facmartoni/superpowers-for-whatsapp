@@ -52,27 +52,39 @@ function askPrompt(chat, messages, history, question) {
   return `${userPrompt(chat, messages)}\n\n<conversation>\n${turns}\n</conversation>\n\nUser: ${question}`;
 }
 
-async function viaClaude(settings, system, prompt) {
-  let res;
-  try {
-    res = await api.runtime.sendNativeMessage(NATIVE_HOST, {
-      type: "summarize",
-      model: settings.claudeModel,
-      system,
-      prompt,
+// Each provider streams: onDelta(text) gets each new piece, and the promise
+// resolves to the whole text.
+
+function viaClaude(settings, system, prompt, onDelta) {
+  return new Promise((resolve, reject) => {
+    let port;
+    try {
+      port = api.runtime.connectNative(NATIVE_HOST);
+    } catch (e) {
+      return reject(new Error(`Local Claude host unavailable (${e.message || e}). Run native-host/install.sh.`));
+    }
+    let done = false;
+    port.onMessage.addListener((msg) => {
+      if (msg?.type === "delta") return onDelta(msg.text || "");
+      done = true;
+      port.disconnect();
+      if (msg?.ok) resolve(msg.summary || "");
+      else reject(new Error(`Claude: ${msg?.error || "no response"}`));
     });
-  } catch (e) {
-    throw new Error(`Local Claude host unavailable (${e.message || e}). Run native-host/install.sh.`);
-  }
-  if (!res?.ok) throw new Error(`Claude: ${res?.error || "no response"}`);
-  return res.summary;
+    port.onDisconnect.addListener((p) => {
+      if (done) return;
+      const err = (p && p.error) || api.runtime.lastError;
+      reject(new Error(`Local Claude host unavailable (${err?.message || "disconnected"}). Run native-host/install.sh.`));
+    });
+    port.postMessage({ type: "summarize", stream: true, model: settings.claudeModel, system, prompt });
+  });
 }
 
-async function viaGemini(settings, system, prompt) {
+async function viaGemini(settings, system, prompt, onDelta) {
   if (!settings.geminiKey) throw new Error("No Gemini API key set (extension options).");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     settings.geminiModel
-  )}:generateContent`;
+  )}:streamGenerateContent?alt=sse`;
   const r = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": settings.geminiKey },
@@ -81,50 +93,93 @@ async function viaGemini(settings, system, prompt) {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
     }),
   });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Gemini ${r.status}: ${data?.error?.message || r.statusText}`);
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
-  if (!text) throw new Error("Gemini returned no text.");
-  return text;
+  if (!r.ok) {
+    const data = await r.json().catch(() => ({}));
+    const err = Array.isArray(data) ? data[0]?.error : data?.error;
+    throw new Error(`Gemini ${r.status}: ${err?.message || r.statusText}`);
+  }
+  // Server-sent events: "data: {json}" lines, one chunk of text each.
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      let chunk;
+      try {
+        chunk = JSON.parse(line.slice(5));
+      } catch {
+        continue;
+      }
+      const piece = chunk?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+      if (piece) {
+        text += piece;
+        onDelta(piece);
+      }
+    }
+  }
+  if (!text.trim()) throw new Error("Gemini returned no text.");
+  return text.trim();
 }
 
 // Try local Claude, then Gemini, as the provider setting allows.
-async function complete(settings, system, prompt) {
+// onEvent gets { type: "delta", text } and { type: "reset" } before a fallback.
+async function complete(settings, system, prompt, onEvent) {
   const errors = [];
+  const delta = (text) => onEvent({ type: "delta", text });
   if (settings.provider !== "gemini") {
     try {
-      return { ok: true, provider: `Claude (${settings.claudeModel}, local)`, text: await viaClaude(settings, system, prompt) };
+      const text = await viaClaude(settings, system, prompt, delta);
+      return { ok: true, provider: `Claude (${settings.claudeModel}, local)`, text };
     } catch (e) {
       errors.push(e.message);
       if (settings.provider === "claude") return { ok: false, error: errors.join("\n") };
+      onEvent({ type: "reset" });
     }
   }
   try {
-    return { ok: true, provider: `Gemini (${settings.geminiModel})`, text: await viaGemini(settings, system, prompt) };
+    const text = await viaGemini(settings, system, prompt, delta);
+    return { ok: true, provider: `Gemini (${settings.geminiModel})`, text };
   } catch (e) {
     errors.push(e.message);
     return { ok: false, error: errors.join("\n") };
   }
 }
 
-async function summarize({ chat, messages }) {
+async function run(msg, onEvent) {
   const settings = await api.storage.local.get(DEFAULTS);
-  const res = await complete(settings, systemPrompt(settings.language || DEFAULTS.language), userPrompt(chat, messages));
-  return res.ok ? { ok: true, provider: res.provider, summary: res.text } : res;
+  if (msg.type === "summarize") {
+    const system = systemPrompt(settings.language || DEFAULTS.language);
+    return complete(settings, system, userPrompt(msg.chat, msg.messages), onEvent);
+  }
+  if (msg.type === "ask") {
+    const prompt = askPrompt(msg.chat, msg.messages, msg.history || [], msg.question);
+    return complete(settings, askSystemPrompt(), prompt, onEvent);
+  }
+  return { ok: false, error: "unknown request" };
 }
 
-async function ask({ chat, messages, history, question }) {
-  const settings = await api.storage.local.get(DEFAULTS);
-  const res = await complete(settings, askSystemPrompt(), askPrompt(chat, messages, history || [], question));
-  return res.ok ? { ok: true, provider: res.provider, answer: res.text } : res;
-}
+// Content scripts open a port per request and get events back on it:
+// delta, reset, then done.
+api.runtime.onConnect.addListener((port) => {
+  if (port.name !== "stream") return;
+  let open = true;
+  port.onDisconnect.addListener(() => (open = false));
+  const send = (m) => open && port.postMessage(m);
+  port.onMessage.addListener((msg) => {
+    run(msg, send)
+      .then((res) => send({ type: "done", ...res }))
+      .catch((e) => send({ type: "done", ok: false, error: String(e.message || e) }));
+  });
+});
 
 api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  const handler = { summarize, ask }[msg?.type];
-  if (handler) {
-    handler(msg).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
-    return true; // async response
-  }
   if (msg?.type === "ping-native") {
     api.runtime
       .sendNativeMessage(NATIVE_HOST, { type: "ping" })

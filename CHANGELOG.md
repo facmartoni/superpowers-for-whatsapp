@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Summaries and answers now stream in as the model writes.
+- Fixed the question box growing taller after each message.
+
 ## 0.2.0 - 2026-12-09
 
 - Named the extension "Superpowers for WhatsApp" and added a logo.
