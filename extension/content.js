@@ -379,8 +379,8 @@
       <div class="was-head">
         <img class="was-logo" alt="">
         <span class="was-title"></span>
-        <button type="button" class="was-copy" title="Copy">Copy</button>
-        <button type="button" class="was-close" title="Close">✕</button>
+        <button type="button" class="was-copy was-icon" title="Copy" aria-label="Copy"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
+        <button type="button" class="was-close was-icon" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="was-meta"></div>
       <div class="was-body">
@@ -400,7 +400,14 @@
       const b = e.target.closest(".was-ref");
       if (b) goToMessage(Number(b.dataset.ref));
     });
-    panel.querySelector(".was-copy").onclick = () => navigator.clipboard.writeText(copyText());
+    const copyBtn = panel.querySelector(".was-copy");
+    const copyIcon = copyBtn.innerHTML;
+    copyBtn.onclick = async () => {
+      await navigator.clipboard.writeText(copyText());
+      copyBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+      clearTimeout(copyBtn.t);
+      copyBtn.t = setTimeout(() => (copyBtn.innerHTML = copyIcon), 1500);
+    };
 
     const form = panel.querySelector(".was-ask");
     const input = form.querySelector("textarea");

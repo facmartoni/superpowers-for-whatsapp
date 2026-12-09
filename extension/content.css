@@ -97,6 +97,16 @@
   cursor: pointer;
 }
 #was-summary-panel button:hover { color: #fff; }
+#was-summary-panel .was-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+}
+#was-summary-panel .was-icon svg { display: block; }
 #was-summary-panel .was-meta { padding: 4px 12px 0; color: #8696a0; font-size: 12px; }
 #was-summary-panel .was-body { flex: 1; min-height: 0; padding: 6px 16px 16px; overflow-y: auto; white-space: normal; }
 #was-summary-panel .was-body p { margin: 8px 0; }
