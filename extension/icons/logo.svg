@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- speech bubble: circle centered at 66,58 (r 48) with a tail to the bottom left -->
+  <path d="M29.2 88.9A48 48 0 1 1 43.5 100.4L15 115Z" fill="#3a0066" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+  <!-- lightning bolt, centered on the circle -->
+  <path d="M73.9 31.8 49.1 61h14.3l-6.8 23.3 26.3-30.8h-15z" fill="#fff"/>
+</svg>
