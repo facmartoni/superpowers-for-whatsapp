@@ -21,7 +21,8 @@
   font: 600 13px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
-#was-bar .was-date { display: flex; align-items: center; padding: 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); }
+/* Extra right padding: the pill's rounded end makes a centered icon look left. */
+#was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); }
 #was-bar .was-date svg { display: block; }
 #was-bar button:hover { background: linear-gradient(135deg, #4c1484, #2c004f); }
 #was-bar.was-busy { opacity: 0.6; pointer-events: none; }
@@ -231,7 +232,7 @@
 }
 #was-msg-btn.was-show { opacity: 1; pointer-events: auto; }
 #was-msg-btn:hover { border-color: var(--wsp-accent); transform: scale(1.1); }
-#was-msg-btn img { width: 18px; height: 18px; display: block; }
+#was-msg-btn img { width: 14px; height: 14px; display: block; }
 
 /* The explained message, quoted at the top of the panel. */
 #was-summary-panel .was-quote {
