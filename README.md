@@ -21,6 +21,8 @@
 - **Summarize since a date.** The 📅 button takes a date and time, with
   shortcuts for today, yesterday and the last 7 days. The extension scrolls
   up until it reaches that date, up to 2000 messages.
+- **Summarize the last N messages.** The same menu takes any number of
+  recent messages to summarize, up to 2000.
 - **Explain a message.** Point at any message and click the small logo
   beside it. The extension explains that message using up to 20 messages
   before it and 5 after, then takes follow-up questions about it.

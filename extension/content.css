@@ -64,6 +64,11 @@
 }
 #was-date-pop button:hover { color: #fff; }
 #was-date-pop .was-go { background: var(--wsp-accent); border-color: var(--wsp-accent); color: #fff; font-weight: 600; padding: 6px; }
+#was-date-pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid #2a3942; }
+#was-date-pop .was-count-row { display: flex; align-items: center; gap: 6px; }
+#was-date-pop .was-count-row input { width: 64px; min-width: 0; }
+#was-date-pop .was-count-row span { color: #aebac1; }
+#was-date-pop .was-count-row .was-go { flex: 1; }
 
 #was-summary-panel {
   position: fixed;

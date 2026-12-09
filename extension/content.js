@@ -223,14 +223,16 @@
   // content only near the viewport, so the chat is read one screen at a
   // time and rows are keyed by data-id.
   //   { since: ms }  messages at or after that time (scan up)
+  //   { count: n }   the last n messages (scan up)
   //   {}             messages below the unread divider (scan down),
-  //                  else the last N (scan up)
-  async function collectMessages({ since, onProgress } = {}) {
+  //                  else the last N from the options (scan up)
+  async function collectMessages({ since, count, onProgress } = {}) {
     const main = mainPane();
     if (!main) throw new Error("Open a chat first.");
 
-    const divider = since == null ? findUnreadDivider(main) : null;
-    const target = since != null ? MAX_MESSAGES : divider ? divider.count : fallbackCount;
+    const divider = since == null && count == null ? findUnreadDivider(main) : null;
+    const target =
+      since != null ? MAX_MESSAGES : count != null ? count : divider ? divider.count : fallbackCount;
     const collected = new Map();
     const names = new Map(); // phone digits -> { pushName, label }
 
@@ -576,8 +578,9 @@
     if (send) send.disabled = on;
   }
 
-  // since: ms timestamp for "from date" mode; omitted for unread / last N.
-  async function onSummarize(since) {
+  // since: ms timestamp for "from date" mode; count: last n messages.
+  // Neither: unread, else the last N from the options.
+  async function onSummarize({ since, count } = {}) {
     if (busy) return;
     setBusy(true);
     convo = null;
@@ -589,6 +592,7 @@
       });
       const { messages, unread, chat } = await collectMessages({
         since,
+        count,
         onProgress: (n) =>
           showPanel({ title: "Summarizing…", body: `Loading older messages… (${n} loaded)` }),
       });
@@ -851,19 +855,40 @@
         <button type="button" data-days="1">Yesterday</button>
         <button type="button" data-days="7">7 days</button>
       </div>
-      <button type="button" class="was-go">Summarize</button>`;
-    const input = pop.querySelector("input");
+      <button type="button" class="was-go was-go-date">Summarize</button>
+      <hr>
+      <label for="was-count">Summarize the last</label>
+      <div class="was-count-row">
+        <input id="was-count" type="number" min="1" max="${MAX_MESSAGES}" step="1">
+        <span>messages</span>
+        <button type="button" class="was-go was-go-count">Summarize</button>
+      </div>`;
+    const input = pop.querySelector("input[type='datetime-local']");
+    const countInput = pop.querySelector("#was-count");
+    countInput.value = String(fallbackCount);
     input.value = toLocalInput(startOfDay(0));
     input.max = toLocalInput(new Date());
     pop.querySelectorAll("[data-days]").forEach((b) => {
       b.onclick = () => (input.value = toLocalInput(startOfDay(Number(b.dataset.days))));
     });
-    pop.querySelector(".was-go").onclick = () => {
+    const byDate = () => {
       const ms = new Date(input.value).getTime();
-      if (!isNaN(ms)) onSummarize(ms);
+      if (!isNaN(ms)) onSummarize({ since: ms });
     };
+    const byCount = () => {
+      const n = Math.round(Number(countInput.value));
+      if (!(n >= 1)) return countInput.focus();
+      onSummarize({ count: Math.min(n, MAX_MESSAGES) });
+    };
+    pop.querySelector(".was-go-date").onclick = byDate;
+    pop.querySelector(".was-go-count").onclick = byCount;
     // Keep WhatsApp's global key handlers from stealing typing.
-    pop.addEventListener("keydown", (e) => e.stopPropagation());
+    pop.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key !== "Enter") return;
+      if (e.target === input) byDate();
+      if (e.target === countInput) byCount();
+    });
     document.body.appendChild(pop);
     input.focus();
   }
@@ -881,7 +906,7 @@
       bar.id = BAR_ID;
       bar.innerHTML = `
         <button type="button" class="was-main"></button>
-        <button type="button" class="was-date" title="Summarize from a date">📅</button>`;
+        <button type="button" class="was-date" title="Summarize from a date or the last N messages">📅</button>`;
       bar.querySelector(".was-main").addEventListener("click", () => onSummarize());
       bar.querySelector(".was-date").addEventListener("click", toggleDatePopover);
       document.body.appendChild(bar);

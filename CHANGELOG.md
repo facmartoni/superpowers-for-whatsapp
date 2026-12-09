@@ -10,6 +10,7 @@
 - Copy and Close are now centered icon buttons. Copy shows a check when done.
 - Added "Explain this message": a logo button beside the message under the
   mouse explains it from the messages around it, then takes questions.
+- Added "Summarize the last N messages" with a number you choose, in the 📅 menu.
 
 ## 0.2.0 - 2026-12-09
 
