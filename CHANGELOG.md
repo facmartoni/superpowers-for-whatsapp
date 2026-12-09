@@ -4,6 +4,9 @@
 
 - Summaries and answers now stream in as the model writes.
 - Fixed the question box growing taller after each message.
+- Fixed "Summarize last N" and "since a date" reading only the messages on
+  screen. They now read the chat one screen at a time, and ask the phone for
+  older messages when WhatsApp Web runs out.
 
 ## 0.2.0 - 2026-12-09
 

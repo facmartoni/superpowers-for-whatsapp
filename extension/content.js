@@ -194,41 +194,18 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const MAX_MESSAGES = 2000;
 
-  // Oldest timestamp among the rows currently rendered, or null.
-  function oldestRenderedTs(main) {
-    const metas = messageRows(main)
-      .map((r) => parsePrePlain(r.querySelector("[data-pre-plain-text]")?.getAttribute("data-pre-plain-text")))
-      .filter(Boolean);
-    if (!metas.length) return null;
-    const parse = makeDateParser(metas.map((m) => m.date));
-    return parse(metas[0].date, metas[0].clock);
-  }
+  // WhatsApp Web keeps only recent history; this button asks the phone for more.
+  const OLDER_RE =
+    /older messages|mensajes (m[aá]s )?antiguos|mensajes anteriores|mensagens (mais )?antigas|[aä]ltere nachrichten|messages plus anciens|messaggi (meno recenti|pi[uù] vecchi)/i;
+  const olderButton = (main) =>
+    [...main.querySelectorAll("button")].find((b) => b.textContent.length < 120 && OLDER_RE.test(b.textContent));
 
-  // Scroll up until a message older than `since` is rendered, or the chat
-  // start is reached (nothing new loads for a while).
-  async function loadBackTo(main, since, onProgress) {
-    let stale = 0;
-    let lastFirst = null;
-    for (let i = 0; i < 300 && stale < 6; i++) {
-      const rows = messageRows(main);
-      if (rows.length >= MAX_MESSAGES) break;
-      const oldest = oldestRenderedTs(main);
-      if (oldest != null && oldest < since) break;
-      const first = rows[0]?.getAttribute("data-id");
-      stale = first === lastFirst ? stale + 1 : 0;
-      lastFirst = first;
-      const scroller = scrollContainerOf(rows[rows.length - 1]);
-      if (!scroller) break;
-      scroller.scrollTop = 0;
-      onProgress?.(rows.length);
-      await sleep(700);
-    }
-  }
-
-  // Collect messages, scrolling down so lazily rendered rows are loaded.
-  // Keyed by data-id to survive virtualization.
-  //   { since: ms }  messages at or after that time
-  //   {}             messages below the unread divider, else the last N
+  // Collect messages. WhatsApp keeps rows in the DOM but renders a row's
+  // content only near the viewport, so the chat is read one screen at a
+  // time and rows are keyed by data-id.
+  //   { since: ms }  messages at or after that time (scan up)
+  //   {}             messages below the unread divider (scan down),
+  //                  else the last N (scan up)
   async function collectMessages({ since, onProgress } = {}) {
     const main = mainPane();
     if (!main) throw new Error("Open a chat first.");
@@ -237,23 +214,16 @@
     const target = since != null ? MAX_MESSAGES : divider ? divider.count : fallbackCount;
     const collected = new Map();
     const names = new Map(); // phone digits -> { pushName, label }
-    let lastAuthor = "";
-    let lastDate = "";
-    let lastTime = "";
-
-    if (since != null) await loadBackTo(main, since, onProgress);
 
     const harvest = () => {
       const div = divider && document.contains(divider.el) ? divider.el : null;
       for (const row of messageRows(main)) {
         if (div && !(div.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
-        const msg = parseRow(row, lastAuthor);
-        if (!msg) continue;
-        // Captionless media has no header: inherit the previous message's.
-        if (!msg.date) { msg.date = lastDate; msg.time = msg.time || lastTime; }
-        lastAuthor = msg.author;
-        lastDate = msg.date;
-        lastTime = msg.time;
+        const id = row.getAttribute("data-id");
+        if (collected.has(id)) continue;
+        const msg = parseRow(row, "");
+        if (!msg) continue; // not rendered yet, or a system notice
+        msg.hasMeta = !!msg.date;
         if (msg.pushName || msg.label) {
           const prev = names.get(digitsOf(msg.author)) || {};
           names.set(digitsOf(msg.author), {
@@ -261,29 +231,74 @@
             label: prev.label || msg.label,
           });
         }
-        if (!collected.has(msg.id)) collected.set(msg.id, msg);
+        collected.set(id, msg);
       }
     };
 
-    harvest();
+    const oldestCollected = () => {
+      const all = [...collected.values()].filter((m) => m.hasMeta);
+      const parse = makeDateParser(all.map((m) => m.date));
+      let min = Infinity;
+      for (const m of all) min = Math.min(min, parse(m.date, m.time) ?? Infinity);
+      return min;
+    };
+
     const rows = messageRows(main);
     const scroller = scrollContainerOf(rows[rows.length - 1]);
-    if (scroller) {
-      if (since != null) {
-        scroller.scrollTop = 0;
+    harvest();
+
+    if (scroller && divider) {
+      // Unread: read down from the divider to the bottom.
+      for (let i = 0; i < 400; i++) {
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) break;
+        scroller.scrollTop += scroller.clientHeight * 0.8;
         await sleep(300);
         harvest();
       }
-      for (let i = 0; i < 400; i++) {
-        const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-        if (atBottom) break;
-        scroller.scrollTop += scroller.clientHeight * 0.9;
-        await sleep(since != null ? 200 : 350);
+    } else if (scroller) {
+      // Since / last N: start at the bottom and read up one screen at a time.
+      scroller.scrollTop = scroller.scrollHeight;
+      await sleep(300);
+      harvest();
+      let stale = 0;
+      let clicks = 0;
+      for (let i = 0; i < 1500 && stale < 8; i++) {
+        if (collected.size >= MAX_MESSAGES) break;
+        if (since != null ? oldestCollected() < since : collected.size >= target) break;
+        const height = scroller.scrollHeight;
+        scroller.scrollTop = Math.max(0, scroller.scrollTop - scroller.clientHeight * 0.8);
+        await sleep(250);
         harvest();
+        onProgress?.(collected.size);
+        const atTop = scroller.scrollTop === 0 && scroller.scrollHeight === height;
+        if (!atTop) { stale = 0; continue; }
+        const older = clicks < 20 && olderButton(main);
+        if (older) {
+          older.click();
+          clicks++;
+          stale = 0;
+          await sleep(2000);
+        } else {
+          stale++;
+          await sleep(500); // give WhatsApp time to load the previous page
+        }
       }
+      scroller.scrollTop = scroller.scrollHeight;
     }
 
-    let messages = [...collected.values()];
+    // Put messages in chat order, then fill in what headerless rows lack:
+    // later messages in a run carry no author, captionless media no date.
+    const order = new Map(messageRows(main).map((r, i) => [r.getAttribute("data-id"), i]));
+    let messages = [...collected.values()].sort(
+      (a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1)
+    );
+    let last = { author: "?", date: "", time: "" };
+    for (const m of messages) {
+      if (m.author === "?") m.author = last.author;
+      if (!m.date) { m.date = last.date; m.time = m.time || last.time; }
+      last = m;
+    }
+
     if (since != null) {
       const parse = makeDateParser(messages.map((m) => m.date));
       messages = messages.filter((m) => {
