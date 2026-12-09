@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "Superpowers for WhatsApp",
+  "version": "0.2.0",
+  "description": "Summarize unread WhatsApp Web messages and ask about them, with local Claude (Claude Code) or Gemini.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwq4W6eV3bWemTB8dFB6IN+ulAkGvdvKmXupCg+q/Qk3ufeGLeqNYEDS5hJVLQyFb6CxOkwC9t64E1g7Fg/7vu0Rj7sM2xtTkLUmcfZmSKc1wKU3uNjnTu9yp9SC3y8XqD+9ezdoaCO58ihmki3YM/Zo4MSd3K6J0Wx4H5PlFhyNheD8+oK5ObYNtnCg6ZnRrebVBmXLjSkWu4TQ/FFdvr5CDimd+HpXdTJWypmMCOSpOJHzsj7QHijTAFYCSk+61m3VMMhJuDuxG7o2hF+0Hsp9JyF4z7Bvbvczvpn2c0EEmakVFKqL13YNndzc81KR/bXKiiq2lsNeZG1sPtWrTYwIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon-32.png"
+      ],
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ]
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_title": "Superpowers for WhatsApp settings",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "wa-superpowers@local",
+      "strict_min_version": "128.0"
+    }
+  }
+}

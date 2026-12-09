@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Superpowers for WhatsApp</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #222; }
+    h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    label { display: block; margin-top: 16px; font-weight: 600; }
+    input, select { width: 100%; padding: 6px 8px; margin-top: 4px; box-sizing: border-box; font: inherit; }
+    small { color: #666; font-weight: normal; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 20px; }
+    button { padding: 6px 14px; font: inherit; cursor: pointer; }
+    #status, #native { color: #0a7; }
+    .err { color: #c22 !important; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon-48.png" alt="" width="32" height="32"> Superpowers for WhatsApp</h1>
+
+  <label>Provider
+    <select id="provider">
+      <option value="auto">Auto: local Claude, then Gemini</option>
+      <option value="claude">Local Claude only</option>
+      <option value="gemini">Gemini only</option>
+    </select>
+  </label>
+
+  <label>Claude model <small>(passed to <code>claude --model</code>)</small>
+    <select id="claudeModel">
+      <option value="haiku">haiku (fastest)</option>
+      <option value="sonnet">sonnet</option>
+      <option value="opus">opus</option>
+    </select>
+  </label>
+  <div class="row">
+    <button id="test">Test local Claude host</button>
+    <span id="native"></span>
+  </div>
+
+  <label>Gemini API key <small>(free at aistudio.google.com/apikey)</small>
+    <input id="geminiKey" type="password" autocomplete="off">
+  </label>
+  <label>Gemini model
+    <input id="geminiModel" placeholder="gemini-2.5-flash">
+  </label>
+
+  <label>Summary language
+    <input id="language" placeholder="the same language the messages are written in">
+  </label>
+  <label>Messages to summarize when no unread divider is visible
+    <input id="fallbackCount" type="number" min="5" max="1000">
+  </label>
+
+  <div class="row">
+    <button id="save">Save</button>
+    <span id="status"></span>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>
