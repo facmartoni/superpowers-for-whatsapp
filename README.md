@@ -12,6 +12,13 @@
 > Not affiliated with, endorsed by or sponsored by WhatsApp or Meta.
 > "WhatsApp" is a trademark of WhatsApp LLC.
 
+<p align="center">
+  <img src="docs/summary.jpg" width="49%" alt="A summary of six unread messages in a group chat, with links to each source message">
+  <img src="docs/ask-message.jpg" width="49%" alt="A question box next to one message, answering what BYOB means">
+</p>
+
+<p align="center"><sub>Screenshots use a made-up chat.</sub></p>
+
 ## Features
 
 - **Summarize unread messages.** Open a chat with unread messages and click
