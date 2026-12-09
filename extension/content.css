@@ -21,7 +21,8 @@
   font: 600 13px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
-#was-bar .was-date { padding: 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); }
+#was-bar .was-date { display: flex; align-items: center; padding: 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); }
+#was-bar .was-date svg { display: block; }
 #was-bar button:hover { background: linear-gradient(135deg, #4c1484, #2c004f); }
 #was-bar.was-busy { opacity: 0.6; pointer-events: none; }
 

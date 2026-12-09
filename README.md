@@ -18,7 +18,7 @@
   **✨ Summarize N unread**. The extension reads the messages below
   WhatsApp's "N unread messages" divider. With no divider, it summarizes the
   last N messages; set N in the options.
-- **Summarize since a date.** The 📅 button takes a date and time, with
+- **Summarize since a date.** The ⌄ button next to it opens a menu that takes a date and time, with
   shortcuts for today, yesterday and the last 7 days. The extension scrolls
   up until it reaches that date, up to 2000 messages.
 - **Summarize the last N messages.** The same menu takes any number of

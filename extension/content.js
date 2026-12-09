@@ -906,7 +906,7 @@
       bar.id = BAR_ID;
       bar.innerHTML = `
         <button type="button" class="was-main"></button>
-        <button type="button" class="was-date" title="Summarize from a date or the last N messages">📅</button>`;
+        <button type="button" class="was-date" title="More summary options" aria-label="More summary options" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
       bar.querySelector(".was-main").addEventListener("click", () => onSummarize());
       bar.querySelector(".was-date").addEventListener("click", toggleDatePopover);
       document.body.appendChild(bar);
