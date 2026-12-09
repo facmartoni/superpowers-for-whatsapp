@@ -418,7 +418,18 @@
       copyBtn.t = setTimeout(() => (copyBtn.innerHTML = copyIcon), 1500);
     };
 
-    const form = panel.querySelector(".was-ask");
+    wireAsk(panel.querySelector(".was-ask"), (q) => {
+      if (busy || !convo) return false;
+      onAsk(q);
+    });
+    keepKeys(panel);
+    document.body.appendChild(panel);
+    return panel;
+  }
+
+  // Question box: grows with the text, Enter sends, Shift+Enter breaks the
+  // line. submit(question) returns false to keep the text.
+  function wireAsk(form, submit) {
     const input = form.querySelector("textarea");
     // box-sizing is border-box, so add the borders to scrollHeight.
     const grow = () => {
@@ -436,23 +447,23 @@
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const q = input.value.trim();
-      if (!q || busy || !convo) return;
+      if (!q || submit(q) === false) return;
       input.value = "";
       grow();
-      onAsk(q);
     });
-    // WhatsApp moves typing into its own composer: keep our keys to ourselves.
+  }
+
+  // WhatsApp moves typing into its own composer: keep our keys to ourselves.
+  function keepKeys(el) {
     for (const type of ["keydown", "keypress", "keyup", "paste"]) {
-      panel.addEventListener(type, (e) => e.stopPropagation());
+      el.addEventListener(type, (e) => e.stopPropagation());
     }
-    document.body.appendChild(panel);
-    return panel;
   }
 
   function copyText() {
     if (!convo) return document.querySelector(`#${PANEL_ID} .was-summary`)?.innerText || "";
     return convo.history
-      .map((t, i) => (i === 0 && !convo.focus ? stripRefs(t.content) : `${t.role === "user" ? "Q" : "A"}: ${stripRefs(t.content)}`))
+      .map((t, i) => (i === 0 ? stripRefs(t.content) : `${t.role === "user" ? "Q" : "A"}: ${stripRefs(t.content)}`))
       .join("\n\n");
   }
 
@@ -469,21 +480,16 @@
     else summary.textContent = body || "";
     if (!keepThread) panel.querySelector(".was-thread").textContent = "";
     panel.querySelector(".was-ask").hidden = !convo;
-    panel.querySelector(".was-ask textarea").placeholder = convo?.focus
-      ? "Ask about this message, e.g. what a word means…"
-      : "Ask about these messages…";
   }
 
   // Follow streamed text unless the user scrolled up to read.
-  function keepScrolledDown() {
-    const body = document.querySelector(`#${PANEL_ID} .was-body`);
+  function keepScrolledDown(body) {
     if (body && body.scrollHeight - body.scrollTop - body.clientHeight < 80) {
       body.scrollTop = body.scrollHeight;
     }
   }
 
-  function addTurn(role, { md, text, error, pending }) {
-    const thread = document.querySelector(`#${PANEL_ID} .was-thread`);
+  function addTurn(thread, role, { md, text, error, pending }) {
     if (!thread) return null;
     const el = document.createElement("div");
     el.className = `was-turn was-${role}`;
@@ -513,10 +519,10 @@
     flashMeta.t = setTimeout(() => (meta.textContent = old), 2500);
   }
 
-  async function goToMessage(ref) {
-    const id = convo?.refIds[ref - 1];
+  async function goToMessage(ref, c = convo) {
+    const id = c?.refIds[ref - 1];
     if (!id) return;
-    if (chatTitle() !== convo.chat) return flashMeta(`Open "${convo.chat}" first.`);
+    if (chatTitle() !== c.chat) return flashMeta(`Open "${c.chat}" first.`);
     const main = mainPane();
     const find = () => main.querySelector(`[data-id="${CSS.escape(id)}"]`);
     let row = find();
@@ -631,18 +637,21 @@
     }
   }
 
-  async function onAsk(question) {
-    const c = convo;
-    setBusy(true);
-    addTurn("user", { text: question });
-    const answerEl = addTurn("assistant", { text: "Thinking…", pending: true });
+  // Asks a question in conversation c and streams the answer into box:
+  // { root, setBusy }, where root holds .was-body, .was-thread and a textarea.
+  async function askIn(c, question, box) {
+    const thread = box.root.querySelector(".was-thread");
+    const body = box.root.querySelector(".was-body");
+    box.setBusy(true);
+    addTurn(thread, "user", { text: question });
+    const answerEl = addTurn(thread, "assistant", { text: "Thinking…", pending: true });
     try {
       const res = await streamRequest(
         { type: "ask", chat: c.chat, messages: c.messages, focus: c.focus, history: c.history, question },
         (text) => {
           if (!answerEl) return;
           setTurn(answerEl, text ? { md: text } : { text: "Thinking…", pending: true });
-          keepScrolledDown();
+          keepScrolledDown(body);
         }
       );
       if (!res?.ok) throw new Error(res?.error || "Unknown error");
@@ -651,15 +660,19 @@
     } catch (e) {
       if (answerEl) setTurn(answerEl, { text: String(e.message || e), error: true });
     } finally {
-      setBusy(false);
-      document.querySelector(`#${PANEL_ID} .was-ask textarea`)?.focus();
+      box.setBusy(false);
+      box.root.querySelector("textarea")?.focus();
     }
   }
 
-  // ---------- Explain one message ----------
+  function onAsk(question) {
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) askIn(convo, question, { root: panel, setBusy });
+  }
+
+  // ---------- Ask about one message ----------
   // A small logo button sits beside the message under the mouse. Clicking it
-  // explains that message using the messages around it, then the ask box
-  // takes follow-up questions about it.
+  // opens a question box next to that message.
 
   const MSG_BTN_ID = "was-msg-btn";
   const CONTEXT_BEFORE = 20;
@@ -729,43 +742,140 @@
     return { messages, focus: picked.indexOf(list[t]) + 1, chat: chatTitle() };
   }
 
-  function quoteHtml(m, ref) {
-    const text = m.text.length > 280 ? `${m.text.slice(0, 280)}…` : m.text;
-    return `<blockquote class="was-quote" data-ref="${ref}" title="Go to message"><b>${escapeHtml(
-      m.author
-    )}</b> ${escapeHtml(text)}</blockquote>`;
+  // ---------- Popover next to the message ----------
+
+  const MSG_POP_ID = "was-msg-pop";
+  let msgConvo = null; // { id, row, chat, messages, refIds, focus, history }
+  let msgBusy = false;
+
+  function closeMsgPop() {
+    document.getElementById(MSG_POP_ID)?.remove();
+    msgConvo = null;
   }
 
-  // Opens the panel on one message with the question box ready. Nothing is
-  // sent until the user asks something.
+  // Beside the top of the bubble, where its button was, if there is room;
+  // else below or above it. Always inside the visible message list.
+  function positionMsgPop() {
+    const pop = document.getElementById(MSG_POP_ID);
+    const main = mainPane();
+    if (!pop || !msgConvo) return;
+    if (!main) return closeMsgPop();
+    if (!document.contains(msgConvo.row)) {
+      msgConvo.row = main.querySelector(`[data-id="${CSS.escape(msgConvo.id)}"]`);
+    }
+    const bubble = msgConvo.row?.querySelector("[data-testid='msg-container']");
+    if (!bubble) return;
+    const b = bubble.getBoundingClientRect();
+    const a = listArea(msgConvo.row);
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+    const outgoing = b.left + b.width / 2 > a.left + a.width / 2;
+    let x;
+    let y;
+    if (!outgoing && a.right - b.right - 16 >= w) x = b.right + 8;
+    else if (outgoing && b.left - a.left - 16 >= w) x = b.left - w - 8;
+    if (x != null) {
+      y = b.top;
+    } else {
+      x = outgoing ? b.right - w : b.left;
+      y = b.bottom + 6 + h <= a.bottom - 8 ? b.bottom + 6 : b.top - h - 6;
+    }
+    x = clamp(x, a.left + 8, a.right - w - 8);
+    y = clamp(y, a.top + 8, a.bottom - h - 8);
+    pop.style.left = `${Math.round(x)}px`;
+    pop.style.top = `${Math.round(y)}px`;
+  }
+
+  function setMsgBusy(on) {
+    msgBusy = on;
+    const send = document.querySelector(`#${MSG_POP_ID} .was-ask button`);
+    if (send) send.disabled = on;
+  }
+
+  // Opens a small question box next to one message. Nothing is sent until
+  // the user asks; the messages around it go along as context.
   async function onAskMessage(row) {
-    if (busy) return;
-    setBusy(true);
+    if (msgBusy) return;
     hideMsgButton();
+    closeMsgPop();
     document.getElementById(POP_ID)?.remove();
-    convo = null;
-    showPanel({ title: "Ask about a message", body: "Reading the messages around it…" });
+
+    const pop = document.createElement("div");
+    pop.id = MSG_POP_ID;
+    pop.innerHTML = `
+      <div class="was-head">
+        <img class="was-logo" alt="">
+        <span class="was-title">Ask about this message</span>
+        <button type="button" class="was-close was-icon" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="was-body"><div class="was-thread"></div></div>
+      <form class="was-ask">
+        <textarea rows="1" placeholder="e.g. what does a word mean?"></textarea>
+        <button type="submit" title="Send">➤</button>
+      </form>`;
+    pop.querySelector(".was-logo").src = api.runtime.getURL("icons/icon-32.png");
+    pop.querySelector(".was-close").onclick = closeMsgPop;
+    pop.querySelector(".was-body").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ref]");
+      if (b) goToMessage(Number(b.dataset.ref), msgConvo);
+    });
+    const box = { root: pop, setBusy: setMsgBusy };
+    let pending = null; // a question typed before the context was ready
+    wireAsk(pop.querySelector(".was-ask"), (q) => {
+      if (msgBusy) return false;
+      if (!msgConvo?.messages) {
+        pending = q;
+        return;
+      }
+      askIn(msgConvo, q, box);
+    });
+    keepKeys(pop);
+    pop.addEventListener("keydown", (e) => e.key === "Escape" && closeMsgPop());
+    document.body.appendChild(pop);
+
+    const id = row.getAttribute("data-id");
+    msgConvo = { id, row, history: [] };
+    positionMsgPop();
+    pop.querySelector("textarea").focus();
+
     try {
       const ctx = await contextAround(row);
+      if (msgConvo?.id !== id) return; // closed or replaced meanwhile
       if (!ctx) throw new Error("Could not read this message.");
       const { messages, focus, chat } = ctx;
-      const target = messages[focus - 1];
-      const payload = messages.map(({ id, ...m }) => m);
-      convo = { chat, messages: payload, refIds: messages.map((m) => m.id), focus, history: [] };
-      showPanel({
-        title: `Ask about: ${target.author}`,
-        html: quoteHtml(target, focus),
-        meta: `${messages.length} messages of context`,
+      Object.assign(msgConvo, {
+        chat,
+        messages: messages.map(({ id: _, ...m }) => m),
+        refIds: messages.map((m) => m.id),
+        focus,
       });
+      positionMsgPop();
+      if (pending) askIn(msgConvo, pending, box);
     } catch (e) {
-      convo = null;
-      showPanel({ title: "Ask about a message", body: String(e.message || e), error: true });
-    } finally {
-      setBusy(false);
-      document.querySelector(`#${PANEL_ID} .was-ask textarea`)?.focus();
+      if (msgConvo?.id !== id) return;
+      addTurn(pop.querySelector(".was-thread"), "assistant", { text: String(e.message || e), error: true });
     }
   }
 
+  // Follow the message while the chat scrolls; close when clicking elsewhere
+  // before anything was asked, or when another chat opens.
+  document.addEventListener(
+    "scroll",
+    () => {
+      if (msgConvo) requestAnimationFrame(positionMsgPop);
+    },
+    true
+  );
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      const pop = document.getElementById(MSG_POP_ID);
+      if (!pop || pop.contains(e.target) || e.target.closest?.(`#${MSG_BTN_ID}`)) return;
+      if (!msgConvo?.history.length && !msgBusy) closeMsgPop();
+    },
+    true
+  );
 
   function msgButton() {
     let btn = document.getElementById(MSG_BTN_ID);
@@ -791,6 +901,11 @@
     return btn;
   }
 
+  // The visible message list: the chat pane minus its header and composer.
+  function listArea(row) {
+    return (scrollContainerOf(row) || mainPane()).getBoundingClientRect();
+  }
+
   function hideMsgButton() {
     hoverRow = null;
     document.getElementById(MSG_BTN_ID)?.classList.remove("was-show");
@@ -805,7 +920,8 @@
     hoverRow = row;
     const btn = msgButton();
     const b = bubble.getBoundingClientRect();
-    const m = main.getBoundingClientRect();
+    const m = listArea(row);
+    if (b.bottom < m.top + 8 || b.top > m.bottom - 8) return hideMsgButton();
     const outgoing = b.left + b.width / 2 > m.left + m.width / 2;
     // WhatsApp's own hover buttons sit beside the middle of short bubbles.
     const gap = b.height < 72 ? 40 : 8;
@@ -930,6 +1046,7 @@
       ensureButton();
       const main = mainPane();
       if (main) harvestSeen(main);
+      if (msgConvo?.chat && msgConvo.chat !== chatTitle()) closeMsgPop();
     }, 800);
   }).observe(document.body, { childList: true, subtree: true });
   ensureButton();

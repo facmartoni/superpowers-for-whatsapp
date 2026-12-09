@@ -24,7 +24,7 @@
 - **Summarize the last N messages.** The same menu takes any number of
   recent messages to summarize, up to 2000.
 - **Ask about a message.** Point at any message and click the small logo
-  beside it. A question box opens for that message: ask what a word or
+  beside it. A small question box opens next to that message: ask what a word or
   expression means, or anything else about it. Answers use up to 20
   messages before it and 5 after as context.
 - **Jump to the source.** Each point in a summary ends with ↗ buttons. Click

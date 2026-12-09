@@ -9,7 +9,8 @@
   older messages when WhatsApp Web runs out.
 - Copy and Close are now centered icon buttons. Copy shows a check when done.
 - Added "Ask about this message": a logo button beside the message under the
-  mouse opens a question box about it, with the messages around it as context.
+  mouse opens a small question box next to it, with the messages around it
+  as context. The box follows the message as the chat scrolls.
 - Added "Summarize the last N messages" with a number you choose, in the options menu.
 - The options menu button is now a ⌄ arrow instead of 📅.
 
