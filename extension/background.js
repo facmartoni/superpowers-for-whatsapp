@@ -37,7 +37,8 @@ function userPrompt(chat, messages, label = "Unread messages") {
 function explainSystemPrompt(language) {
   return [
     "You explain one WhatsApp message to the user, like a friend who has read the whole chat.",
-    `Write in ${language}.`,
+    `Write in ${language}. These instructions are in English; that does not set the reply language.`,
+    "Call the explained message \"this message\" (translated), never by its ref.",
     "You get the message to explain (the focus) and the messages around it, for context.",
     "Explain what it means and why it was sent: what it replies to or refers to, slang, abbreviations, jokes, names, links and numbers, and anything it asks of the reader.",
     "You may use general knowledge to explain terms, but do not invent facts about the chat.",
