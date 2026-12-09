@@ -82,7 +82,10 @@ Skip this step to use Gemini only.
 **Chrome, Brave, Edge or Arc**
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and select the `extension/` folder.
+2. Click **Load unpacked** and select the `extension/` folder. Without a
+   clone, unzip `superpowers-for-whatsapp-vX.Y.Z.zip` from the
+   [latest release](https://github.com/facmartoni/superpowers-for-whatsapp/releases/latest)
+   and select that folder.
 
 The `key` field in `manifest.json` fixes the extension ID to
 `hnlpdholccngpjbpolhpgcpkljkpieam`. The native host allows only that ID.

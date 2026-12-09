@@ -1,0 +1,54 @@
+# Publishes a GitHub release when a version tag (v1.2.3) is pushed.
+# The release gets the CHANGELOG section for that version and a zip of the
+# extension folder, ready for "Load unpacked" (Chrome) or "Load Temporary
+# Add-on" (Firefox).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(jq -r .version extension/manifest.json)"
+          if [ "$tag" != "$manifest" ]; then
+            echo "Tag v$tag does not match manifest.json version $manifest" >&2
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## " v "( |$)" { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "CHANGELOG.md has no section for $version" >&2
+            exit 1
+          fi
+
+      - name: Zip the extension
+        run: |
+          cd extension
+          zip -r "../superpowers-for-whatsapp-${GITHUB_REF_NAME}.zip" . -x '.*'
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            "superpowers-for-whatsapp-${GITHUB_REF_NAME}.zip"

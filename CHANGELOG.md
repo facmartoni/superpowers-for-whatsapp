@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-09
+
 - Summaries and answers now stream in as the model writes.
 - Fixed the question box growing taller after each message.
 - Fixed "Summarize last N" and "since a date" reading only the messages on

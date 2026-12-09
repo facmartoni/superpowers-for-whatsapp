@@ -37,6 +37,17 @@ them with made-up text.
 - New features that change the UI go behind a button or setting. Do not
   change how WhatsApp itself behaves.
 
+## Releases
+
+Each release has a version in `extension/manifest.json` and a matching
+section in `CHANGELOG.md`. New features bump the minor version (0.3.0 to
+0.4.0); fixes alone bump the patch version (0.3.0 to 0.3.1).
+
+To release, move the "Unreleased" notes under a new version heading, set the
+same version in `manifest.json`, commit, then push a tag such as `v0.4.0`.
+The release workflow checks that the tag and manifest agree, then publishes a
+GitHub release with the changelog notes and a zip of the extension.
+
 ## Code of conduct
 
 Be respectful and constructive. Maintainers may close issues or pull requests
