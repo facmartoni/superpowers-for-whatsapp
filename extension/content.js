@@ -452,7 +452,7 @@
   function copyText() {
     if (!convo) return document.querySelector(`#${PANEL_ID} .was-summary`)?.innerText || "";
     return convo.history
-      .map((t, i) => (i === 0 ? stripRefs(t.content) : `${t.role === "user" ? "Q" : "A"}: ${stripRefs(t.content)}`))
+      .map((t, i) => (i === 0 && !convo.focus ? stripRefs(t.content) : `${t.role === "user" ? "Q" : "A"}: ${stripRefs(t.content)}`))
       .join("\n\n");
   }
 
@@ -469,6 +469,9 @@
     else summary.textContent = body || "";
     if (!keepThread) panel.querySelector(".was-thread").textContent = "";
     panel.querySelector(".was-ask").hidden = !convo;
+    panel.querySelector(".was-ask textarea").placeholder = convo?.focus
+      ? "Ask about this message, e.g. what a word means…"
+      : "Ask about these messages…";
   }
 
   // Follow streamed text unless the user scrolled up to read.
@@ -733,38 +736,36 @@
     )}</b> ${escapeHtml(text)}</blockquote>`;
   }
 
-  async function onExplain(row) {
+  // Opens the panel on one message with the question box ready. Nothing is
+  // sent until the user asks something.
+  async function onAskMessage(row) {
     if (busy) return;
     setBusy(true);
     hideMsgButton();
     document.getElementById(POP_ID)?.remove();
-    const ctx = await contextAround(row).catch(() => null);
-    if (!ctx) return setBusy(false);
-    const { messages, focus, chat } = ctx;
-    const target = messages[focus - 1];
-    const quote = quoteHtml(target, focus);
-    const title = `Explain: ${target.author}`;
-    const payload = messages.map(({ id, ...m }) => m);
-    convo = { chat, messages: payload, refIds: messages.map((m) => m.id), focus, history: [] };
+    convo = null;
+    showPanel({ title: "Ask about a message", body: "Reading the messages around it…" });
     try {
-      showPanel({ title, html: quote, meta: "Thinking…" });
-      const res = await streamRequest({ type: "explain", chat, messages: payload, focus }, (text) =>
-        showPanel({ title, html: quote + renderMarkdown(text), meta: "Writing…" })
-      );
-      if (!res?.ok) throw new Error(res?.error || "Unknown error");
-      convo.history.push({ role: "assistant", content: res.text });
+      const ctx = await contextAround(row);
+      if (!ctx) throw new Error("Could not read this message.");
+      const { messages, focus, chat } = ctx;
+      const target = messages[focus - 1];
+      const payload = messages.map(({ id, ...m }) => m);
+      convo = { chat, messages: payload, refIds: messages.map((m) => m.id), focus, history: [] };
       showPanel({
-        title,
-        html: quote + renderMarkdown(res.text),
-        meta: `${messages.length} messages of context · via ${res.provider}`,
+        title: `Ask about: ${target.author}`,
+        html: quoteHtml(target, focus),
+        meta: `${messages.length} messages of context`,
       });
     } catch (e) {
       convo = null;
-      showPanel({ title: "Explain failed", body: String(e.message || e), error: true });
+      showPanel({ title: "Ask about a message", body: String(e.message || e), error: true });
     } finally {
       setBusy(false);
+      document.querySelector(`#${PANEL_ID} .was-ask textarea`)?.focus();
     }
   }
+
 
   function msgButton() {
     let btn = document.getElementById(MSG_BTN_ID);
@@ -772,8 +773,8 @@
     btn = document.createElement("button");
     btn.id = MSG_BTN_ID;
     btn.type = "button";
-    btn.title = "Explain this message";
-    btn.setAttribute("aria-label", "Explain this message");
+    btn.title = "Ask about this message";
+    btn.setAttribute("aria-label", "Ask about this message");
     const img = document.createElement("img");
     img.alt = "";
     img.src = api.runtime.getURL("icons/icon-32.png");
@@ -781,7 +782,7 @@
     btn.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in WhatsApp
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (hoverRow && document.contains(hoverRow)) onExplain(hoverRow);
+      if (hoverRow && document.contains(hoverRow)) onAskMessage(hoverRow);
     });
     btn.addEventListener("mouseleave", (e) => {
       if (!hoverRow?.contains(e.relatedTarget)) hideMsgButton();

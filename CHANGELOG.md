@@ -8,8 +8,8 @@
   screen. They now read the chat one screen at a time, and ask the phone for
   older messages when WhatsApp Web runs out.
 - Copy and Close are now centered icon buttons. Copy shows a check when done.
-- Added "Explain this message": a logo button beside the message under the
-  mouse explains it from the messages around it, then takes questions.
+- Added "Ask about this message": a logo button beside the message under the
+  mouse opens a question box about it, with the messages around it as context.
 - Added "Summarize the last N messages" with a number you choose, in the options menu.
 - The options menu button is now a ⌄ arrow instead of 📅.
 
