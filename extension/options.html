@@ -12,6 +12,8 @@
     .row { display: flex; gap: 8px; align-items: center; margin-top: 20px; }
     button { padding: 6px 14px; font: inherit; cursor: pointer; }
     #status, #native { color: #0a7; }
+    label.check { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    label.check input { width: auto; margin: 0; }
     .err { color: #c22 !important; }
   </style>
 </head>
@@ -44,6 +46,9 @@
   <label>Gemini model
     <input id="geminiModel" placeholder="gemini-2.5-flash">
   </label>
+
+  <label class="check"><input id="webSearch" type="checkbox"> Let questions search the web
+    <small>(search queries are written by the model and can include words from the chat)</small></label>
 
   <label>Summary language
     <input id="language" placeholder="the same language the messages are written in">

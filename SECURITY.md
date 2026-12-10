@@ -26,7 +26,9 @@ Reports about these areas are most useful:
 
 - The native host accepts messages only from this extension's ID (Chrome) or
   add-on ID (Firefox), as set in its manifest.
-- It runs `claude -p` with no tools, no MCP servers and no user settings, in
-  an empty temporary folder. It checks the model name against a strict pattern.
+- It runs `claude -p` with no MCP servers, no user settings and no tools
+  except WebSearch, in an empty temporary folder. WebSearch is on only for
+  questions, and only while the "search the web" option is on. WebFetch is
+  never on, so an injected message cannot make the model open its URL. It checks the model name against a strict pattern.
 - The extension escapes chat text and model output before it renders them.
   Links open with `rel="noopener noreferrer"`.

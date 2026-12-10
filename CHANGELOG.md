@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-10
+
+- Questions can now search the web, so answers about products, news and new
+  terms are current. On by default; turn it off in the options. Summaries
+  never search. Works with both Claude and Gemini.
+- While the model searches, the answer shows "Searching the web…".
+- Fixed follow-up questions under a summary failing since 0.3.0.
+
 ## 0.3.0 - 2026-12-09
 
 - Summaries and answers now stream in as the model writes.

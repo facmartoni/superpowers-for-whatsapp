@@ -544,16 +544,18 @@
   }
 
   // Sends a request to the background worker and streams the reply.
-  // onText(fullTextSoFar) runs as text arrives, at most once per frame.
+  // onText(fullTextSoFar, status) runs as text arrives, at most once per
+  // frame. status says what the model is doing while there is no text yet.
   function streamRequest(msg, onText) {
     return new Promise((resolve) => {
       const port = api.runtime.connect({ name: "stream" });
       let text = "";
+      let status = "";
       let frame = 0;
       let settled = false;
       const flush = () => {
         frame = 0;
-        onText(text);
+        onText(text, status);
       };
       const finish = (res) => {
         if (settled) return;
@@ -568,6 +570,7 @@
           if (!frame) frame = requestAnimationFrame(flush);
         } else if (m.type === "reset") {
           text = "";
+          status = m.status || "";
           flush();
         } else if (m.type === "done") {
           finish(m);
@@ -648,9 +651,9 @@
     try {
       const res = await streamRequest(
         { type: "ask", chat: c.chat, messages: c.messages, focus: c.focus, history: c.history, question },
-        (text) => {
+        (text, status) => {
           if (!answerEl) return;
-          setTurn(answerEl, text ? { md: text } : { text: "Thinking…", pending: true });
+          setTurn(answerEl, text ? { md: text } : { text: status || "Thinking…", pending: true });
           keepScrolledDown(body);
         }
       );

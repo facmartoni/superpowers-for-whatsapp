@@ -49,18 +49,23 @@ def claude_args(msg, output_format):
     model = msg.get("model") or "sonnet"
     if not MODEL_RE.match(model):
         raise ValueError(f"invalid model name: {model!r}")
-    # No tools, no MCP servers, no user settings: the chat text is untrusted,
-    # so the model must not be able to act on anything.
+    # No MCP servers, no user settings, and no tools except an optional
+    # WebSearch: the chat text is untrusted, so the model must not be able to
+    # act on anything. WebFetch stays off because a prompt injection could
+    # send chat text to any URL.
+    tools = "WebSearch" if msg.get("web_search") else ""
     args = [
         "-p",
         "--model", model,
-        "--tools", "",
+        "--tools", tools,
         "--strict-mcp-config",
         "--setting-sources", "",
         "--no-session-persistence",
         "--system-prompt", msg.get("system") or "Summarize the chat.",
         "--output-format", output_format,
     ]
+    if tools:
+        args += ["--allowedTools", tools]
     if output_format == "stream-json":
         args += ["--include-partial-messages", "--verbose"]
     return args
@@ -117,7 +122,13 @@ def stream(msg):
                 if ev.get("type") == "stream_event":
                     e = ev.get("event") or {}
                     d = e.get("delta") or {}
-                    if e.get("type") == "content_block_delta" and d.get("type") == "text_delta":
+                    block = e.get("content_block") or {}
+                    if e.get("type") == "content_block_start" and block.get("type") == "tool_use":
+                        # Text before a search is narration ("Let me look
+                        # that up"); the answer comes after.
+                        parts = []
+                        send_message({"type": "reset", "status": "Searching the web…"})
+                    elif e.get("type") == "content_block_delta" and d.get("type") == "text_delta":
                         parts.append(d.get("text", ""))
                         send_message({"type": "delta", "text": d.get("text", "")})
                 elif ev.get("type") == "result":

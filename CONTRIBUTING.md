@@ -31,7 +31,8 @@ them with made-up text.
 - Use `globalThis.browser ?? globalThis.chrome` for extension APIs, so the
   same code runs in both browsers.
 - Treat chat text as untrusted. Never insert it into the page as HTML without
-  escaping it, and never give the model tools.
+  escaping it. Never give the model tools beyond WebSearch: a tool that
+  can open a URL or touch the computer lets a chat message act through it.
 - Ask for no new permissions unless a feature needs them. Explain any new
   permission in the pull request.
 - New features that change the UI go behind a button or setting. Do not

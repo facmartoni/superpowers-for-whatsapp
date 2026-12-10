@@ -6,16 +6,23 @@ const DEFAULTS = {
   geminiModel: "gemini-2.5-flash",
   language: "the same language the messages are written in",
   fallbackCount: 50,
+  webSearch: true,
 };
+const CHECKS = ["webSearch"];
 const $ = (id) => document.getElementById(id);
 
 api.storage.local.get(DEFAULTS).then((s) => {
-  for (const k of Object.keys(DEFAULTS)) $(k).value = s[k];
+  for (const k of Object.keys(DEFAULTS)) {
+    if (CHECKS.includes(k)) $(k).checked = s[k] !== false;
+    else $(k).value = s[k];
+  }
 });
 
 $("save").onclick = async () => {
   const data = {};
-  for (const k of Object.keys(DEFAULTS)) data[k] = $(k).value.trim();
+  for (const k of Object.keys(DEFAULTS)) {
+    data[k] = CHECKS.includes(k) ? $(k).checked : $(k).value.trim();
+  }
   data.fallbackCount = Math.max(5, Math.min(1000, Number(data.fallbackCount) || 50));
   data.geminiModel ||= DEFAULTS.geminiModel;
   data.language ||= DEFAULTS.language;
