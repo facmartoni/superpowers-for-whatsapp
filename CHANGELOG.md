@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-11
+
+- New look that matches WhatsApp Web: green accent, flat buttons and panels,
+  WhatsApp's own colors and font. It follows WhatsApp's dark or light theme.
+- The logo is now green.
+- The button beside a message is now a small bolt icon, like WhatsApp's own
+  message actions. Send buttons use a send icon.
+
 ## 0.4.0 - 2026-12-10
 
 - Questions can now search the web, so answers about products, news and new

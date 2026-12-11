@@ -398,7 +398,7 @@
       </div>
       <form class="was-ask" hidden>
         <textarea rows="1" placeholder="Ask about these messages…"></textarea>
-        <button type="submit" title="Send">➤</button>
+        <button type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6v6.5L16 12 3.4 13.9z"/></svg></button>
       </form>`;
     panel.querySelector(".was-logo").src = api.runtime.getURL("icons/icon-32.png");
     panel.querySelector(".was-close").onclick = () => {
@@ -815,7 +815,7 @@
       <div class="was-body"><div class="was-thread"></div></div>
       <form class="was-ask">
         <textarea rows="1" placeholder="e.g. what does a word mean?"></textarea>
-        <button type="submit" title="Send">➤</button>
+        <button type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6v6.5L16 12 3.4 13.9z"/></svg></button>
       </form>`;
     pop.querySelector(".was-logo").src = api.runtime.getURL("icons/icon-32.png");
     pop.querySelector(".was-close").onclick = closeMsgPop;
@@ -888,10 +888,8 @@
     btn.type = "button";
     btn.title = "Ask about this message";
     btn.setAttribute("aria-label", "Ask about this message");
-    const img = document.createElement("img");
-    img.alt = "";
-    img.src = api.runtime.getURL("icons/icon-32.png");
-    btn.appendChild(img);
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4.5 13.5h6.2L9.8 22l9-11.5h-6.2z"/></svg>';
     btn.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in WhatsApp
     btn.addEventListener("click", (e) => {
       e.stopPropagation();

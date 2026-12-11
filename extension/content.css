@@ -1,6 +1,20 @@
-:root {
-  --wsp-accent: #8b5cf6;
-  --wsp-accent-hover: #7c3aed;
+/* Colors come from WhatsApp Web's own design tokens (--WDS-*), so the
+   extension follows its theme, dark or light. The fallbacks are the dark
+   theme's values. */
+:is(#was-bar, #was-date-pop, #was-summary-panel, #was-msg-pop, #was-msg-btn) {
+  --wsp-accent: var(--WDS-accent, #21c063);
+  --wsp-on-accent: var(--WDS-content-on-accent, #0a0a0a);
+  --wsp-surface: var(--WDS-surface-elevated-default, #1d1f1f);
+  --wsp-surface-2: var(--WDS-surface-elevated-emphasized, #242626);
+  --wsp-hover: var(--WDS-surface-highlight, rgba(255, 255, 255, 0.1));
+  --wsp-text: var(--WDS-content-default, #fafafa);
+  --wsp-muted: var(--WDS-content-deemphasized, rgba(255, 255, 255, 0.6));
+  --wsp-line: var(--WDS-lines-divider, rgba(255, 255, 255, 0.1));
+  --wsp-outgoing: var(--WDS-systems-bubble-surface-outgoing, #144d37);
+  --wsp-error: var(--WDS-secondary-negative, #fb5061);
+  --wsp-link: #53bdeb;
+  --wsp-shadow: 0 2px 5px rgba(11, 20, 26, 0.26), 0 2px 10px rgba(11, 20, 26, 0.16);
+  font-family: inherit;
 }
 
 #was-bar {
@@ -9,22 +23,25 @@
   right: 24px;
   z-index: 9999;
   display: flex;
-  border-radius: 18px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border-radius: 20px;
+  box-shadow: var(--wsp-shadow);
   overflow: hidden;
 }
 #was-bar button {
-  padding: 8px 14px;
+  padding: 8px 16px;
   border: none;
-  background: linear-gradient(135deg, #5b1a9e, #380064);
-  color: #fff;
-  font: 600 13px/1.2 system-ui, sans-serif;
+  background: var(--wsp-accent);
+  color: var(--wsp-on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
 }
 /* Extra right padding: the pill's rounded end makes a centered icon look left. */
-#was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.3); }
+#was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(0, 0, 0, 0.15); }
 #was-bar .was-date svg { display: block; }
-#was-bar button:hover { background: linear-gradient(135deg, #4c1484, #2c004f); }
+#was-bar button:hover { filter: brightness(0.92); }
 #was-bar.was-busy { opacity: 0.6; pointer-events: none; }
 
 #was-date-pop {
@@ -35,41 +52,46 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
+  padding: 14px;
   width: 240px;
-  background: #1f2c33;
-  color: #e9edef;
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  font: 13px/1.4 system-ui, sans-serif;
+  background: var(--wsp-surface);
+  color: var(--wsp-text);
+  border-radius: 12px;
+  box-shadow: var(--wsp-shadow);
+  font-size: 14px;
+  line-height: 1.4;
 }
-#was-date-pop label { font-weight: 600; }
+#was-date-pop label { font-weight: 500; }
 #was-date-pop input {
-  padding: 6px;
-  border: 1px solid #3b4a54;
-  border-radius: 6px;
-  background: #2a3942;
-  color: #e9edef;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--wsp-surface-2);
+  color: var(--wsp-text);
   color-scheme: dark;
   font: inherit;
+  outline: none;
 }
+#was-date-pop input:focus { border-color: var(--wsp-accent); }
 #was-date-pop .was-chips { display: flex; gap: 6px; }
 #was-date-pop button {
   flex: 1;
-  padding: 4px 6px;
-  border: 1px solid #3b4a54;
-  border-radius: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--wsp-line);
+  border-radius: 16px;
   background: transparent;
-  color: #aebac1;
+  color: var(--wsp-muted);
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
-#was-date-pop button:hover { color: #fff; }
-#was-date-pop .was-go { background: var(--wsp-accent); border-color: var(--wsp-accent); color: #fff; font-weight: 600; padding: 6px; }
-#was-date-pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid #2a3942; }
+#was-date-pop button:hover { background: var(--wsp-hover); color: var(--wsp-text); }
+#was-date-pop .was-go { background: var(--wsp-accent); border-color: var(--wsp-accent); color: var(--wsp-on-accent); font-weight: 500; padding: 7px; }
+#was-date-pop .was-go:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); filter: brightness(0.92); }
+#was-date-pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--wsp-line); }
 #was-date-pop .was-count-row { display: flex; align-items: center; gap: 6px; }
 #was-date-pop .was-count-row input { width: 64px; min-width: 0; }
-#was-date-pop .was-count-row span { color: #aebac1; }
+#was-date-pop .was-count-row span { color: var(--wsp-muted); }
 #was-date-pop .was-count-row .was-go { flex: 1; }
 
 #was-summary-panel {
@@ -78,51 +100,53 @@
   right: 24px;
   z-index: 9999;
   width: min(440px, 40vw);
-  max-height: 70vh;
+  max-height: 78vh;
   display: flex;
   flex-direction: column;
-  background: #1f2c33;
-  color: #e9edef;
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  font: 14px/1.45 system-ui, sans-serif;
+  background: var(--wsp-surface);
+  color: var(--wsp-text);
+  border-radius: 12px;
+  box-shadow: var(--wsp-shadow);
+  font-size: 14.2px;
+  line-height: 1.45;
 }
 :is(#was-summary-panel, #was-msg-pop) .was-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid #2a3942;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--wsp-line);
 }
-:is(#was-summary-panel, #was-msg-pop) .was-title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#was-summary-panel, #was-msg-pop) .was-title { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#was-summary-panel, #was-msg-pop) button {
   background: transparent;
-  color: #aebac1;
-  border: 1px solid #3b4a54;
-  border-radius: 6px;
+  color: var(--wsp-muted);
+  border: none;
+  border-radius: 50%;
   padding: 2px 8px;
+  font: inherit;
   cursor: pointer;
 }
-:is(#was-summary-panel, #was-msg-pop) button:hover { color: #fff; }
+:is(#was-summary-panel, #was-msg-pop) button:hover { background: var(--wsp-hover); color: var(--wsp-text); }
 :is(#was-summary-panel, #was-msg-pop) .was-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   flex: none;
 }
 :is(#was-summary-panel, #was-msg-pop) .was-icon svg { display: block; }
-:is(#was-summary-panel, #was-msg-pop) .was-meta { padding: 4px 12px 0; color: #8696a0; font-size: 12px; }
+:is(#was-summary-panel, #was-msg-pop) .was-meta { padding: 6px 16px 0; color: var(--wsp-muted); font-size: 12px; }
 :is(#was-summary-panel, #was-msg-pop) .was-body { flex: 1; min-height: 0; padding: 6px 16px 16px; overflow-y: auto; white-space: normal; }
 :is(#was-summary-panel, #was-msg-pop) .was-body p { margin: 8px 0; }
-:is(#was-summary-panel, #was-msg-pop) .was-body p:first-child b { color: #fff; font-size: 15px; }
+:is(#was-summary-panel, #was-msg-pop) .was-body p:first-child b { font-size: 15px; }
 :is(#was-summary-panel, #was-msg-pop) .was-body h4 {
   margin: 14px 0 6px;
   color: var(--wsp-accent);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -131,87 +155,98 @@
 :is(#was-summary-panel, #was-msg-pop) .was-body ul li { list-style: disc; }
 :is(#was-summary-panel, #was-msg-pop) .was-body ol li { list-style: decimal; }
 :is(#was-summary-panel, #was-msg-pop) .was-body li { margin: 6px 0; padding-left: 2px; }
-:is(#was-summary-panel, #was-msg-pop) .was-body li::marker { color: var(--wsp-accent); }
-:is(#was-summary-panel, #was-msg-pop) .was-body b { font-weight: 600; color: #fff; }
-:is(#was-summary-panel, #was-msg-pop) .was-body a { color: #53bdeb; word-break: break-all; }
+:is(#was-summary-panel, #was-msg-pop) .was-body li::marker { color: var(--wsp-muted); }
+:is(#was-summary-panel, #was-msg-pop) .was-body b { font-weight: 600; color: var(--wsp-text); }
+:is(#was-summary-panel, #was-msg-pop) .was-body a { color: var(--wsp-link); word-break: break-all; }
 :is(#was-summary-panel, #was-msg-pop) .was-body code {
   padding: 1px 4px;
   border-radius: 4px;
-  background: #2a3942;
+  background: var(--wsp-surface-2);
   font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-:is(#was-summary-panel, #was-msg-pop) .was-error { color: #f15c6d; white-space: pre-wrap; }
+:is(#was-summary-panel, #was-msg-pop) .was-error { color: var(--wsp-error); white-space: pre-wrap; }
 
-:is(#was-summary-panel, #was-msg-pop) .was-ref {
+:is(#was-summary-panel, #was-msg-pop) button.was-ref {
   margin-left: 2px;
-  padding: 0 5px;
-  border: 1px solid #3b4a54;
+  padding: 0 6px;
+  border: none;
   border-radius: 9px;
-  background: transparent;
+  background: var(--wsp-surface-2);
   color: var(--wsp-accent);
-  font: 600 11px/16px system-ui, sans-serif;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 17px;
   vertical-align: 1px;
   cursor: pointer;
 }
-:is(#was-summary-panel, #was-msg-pop) .was-ref:hover { background: var(--wsp-accent); border-color: var(--wsp-accent); color: #fff; }
+:is(#was-summary-panel, #was-msg-pop) button.was-ref:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); }
 
 @keyframes was-flash {
-  0%, 60% { background-color: rgba(139, 92, 246, 0.35); }
+  0%, 60% { background-color: rgba(33, 192, 99, 0.25); }
   100% { background-color: transparent; }
 }
 #main [data-id].was-flash { animation: was-flash 2.2s ease-out; border-radius: 8px; }
 
-#was-summary-panel { max-height: 78vh; }
-:is(#was-summary-panel, #was-msg-pop) .was-logo { width: 20px; height: 20px; border-radius: 5px; }
-:is(#was-summary-panel, #was-msg-pop) .was-thread:not(:empty) { margin-top: 12px; border-top: 1px solid #2a3942; padding-top: 4px; }
+:is(#was-summary-panel, #was-msg-pop) .was-logo { width: 20px; height: 20px; }
+:is(#was-summary-panel, #was-msg-pop) .was-thread:not(:empty) { margin-top: 12px; border-top: 1px solid var(--wsp-line); padding-top: 4px; }
 :is(#was-summary-panel, #was-msg-pop) .was-turn { margin: 10px 0; }
 :is(#was-summary-panel, #was-msg-pop) .was-turn.was-user {
-  margin-left: 15%;
-  padding: 8px 12px;
-  border-radius: 10px 10px 2px 10px;
-  background: #3b2f63;
-  color: #fff;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 8px 0 8px 8px;
+  background: var(--wsp-outgoing);
+  color: var(--wsp-text);
   white-space: pre-wrap;
 }
 :is(#was-summary-panel, #was-msg-pop) .was-turn.was-assistant > :first-child { margin-top: 0; }
-:is(#was-summary-panel, #was-msg-pop) .was-turn.was-pending { color: #8696a0; font-style: italic; }
+:is(#was-summary-panel, #was-msg-pop) .was-turn.was-pending { color: var(--wsp-muted); font-style: italic; }
 :is(#was-summary-panel, #was-msg-pop) .was-ask {
   display: flex;
   align-items: flex-end;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid #2a3942;
+  border-top: 1px solid var(--wsp-line);
 }
 :is(#was-summary-panel, #was-msg-pop) .was-ask[hidden] { display: none; }
 :is(#was-summary-panel, #was-msg-pop) .was-ask textarea {
   flex: 1;
   box-sizing: border-box;
-  height: 38px;
+  height: 40px;
   resize: none;
   max-height: 120px;
-  padding: 8px 10px;
-  border: 1px solid #3b4a54;
-  border-radius: 8px;
-  background: #2a3942;
-  color: #e9edef;
-  font: 14px/1.4 system-ui, sans-serif;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--wsp-surface-2);
+  color: var(--wsp-text);
+  font: inherit;
+  font-size: 14.2px;
+  line-height: 1.4;
   outline: none;
 }
-:is(#was-summary-panel, #was-msg-pop) .was-ask textarea:focus { border-color: var(--wsp-accent); }
+:is(#was-summary-panel, #was-msg-pop) .was-ask textarea::placeholder { color: var(--wsp-muted); }
+:is(#was-summary-panel, #was-msg-pop) .was-ask textarea:focus { border-color: var(--wsp-line); }
 :is(#was-summary-panel, #was-msg-pop) .was-ask button {
-  width: 36px;
-  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: none;
   border-radius: 50%;
   background: var(--wsp-accent);
-  color: #fff;
-  font-size: 15px;
+  color: var(--wsp-on-accent);
 }
-:is(#was-summary-panel, #was-msg-pop) .was-ask button:hover { background: var(--wsp-accent-hover); color: #fff; }
+:is(#was-summary-panel, #was-msg-pop) .was-ask button svg { display: block; }
+:is(#was-summary-panel, #was-msg-pop) .was-ask button:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); filter: brightness(0.92); }
 :is(#was-summary-panel, #was-msg-pop) .was-ask button:disabled { opacity: 0.5; cursor: progress; }
 
-/* Explain button beside the message under the mouse. */
+/* Ask button beside the message under the mouse: a plain icon, like
+   WhatsApp's own message actions. */
 #was-msg-btn {
   position: fixed;
   z-index: 9998;
@@ -221,18 +256,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #3b4a54;
+  border: none;
   border-radius: 50%;
-  background: #202c33;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  background: var(--wsp-surface-2);
+  color: var(--wsp-muted);
+  box-shadow: var(--wsp-shadow);
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s, transform 0.12s, border-color 0.12s;
+  transition: opacity 0.12s, color 0.12s;
 }
 #was-msg-btn.was-show { opacity: 1; pointer-events: auto; }
-#was-msg-btn:hover { border-color: var(--wsp-accent); transform: scale(1.1); }
-#was-msg-btn img { width: 14px; height: 14px; display: block; }
+#was-msg-btn:hover { color: var(--wsp-accent); }
+#was-msg-btn svg { display: block; }
 
 /* Question box next to one message. Inner parts share the panel's styles. */
 #was-msg-pop {
@@ -242,19 +278,22 @@
   max-height: 360px;
   display: flex;
   flex-direction: column;
-  background: #1f2c33;
-  color: #e9edef;
-  border: 1px solid #3b4a54;
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  font: 14px/1.45 system-ui, sans-serif;
+  background: var(--wsp-surface);
+  color: var(--wsp-text);
+  border-radius: 12px;
+  box-shadow: var(--wsp-shadow);
+  font-size: 14.2px;
+  line-height: 1.45;
 }
-#was-msg-pop .was-head { padding: 6px 8px 6px 10px; }
+#was-msg-pop .was-head { padding: 6px 6px 6px 12px; }
 #was-msg-pop .was-logo { width: 16px; height: 16px; }
-#was-msg-pop .was-title { font-size: 13px; color: #aebac1; }
-#was-msg-pop .was-icon { width: 24px; height: 24px; border: none; }
+#was-msg-pop .was-title { font-size: 13px; color: var(--wsp-muted); }
+#was-msg-pop .was-icon { width: 28px; height: 28px; }
 #was-msg-pop .was-body { padding: 0 12px; }
 #was-msg-pop .was-body:has(.was-thread:empty) { display: none; }
 #was-msg-pop .was-thread:not(:empty) { margin: 0; border: 0; padding: 2px 0; }
 #was-msg-pop .was-ask { padding: 8px; border-top: 0; }
-#was-msg-pop .was-body:not(:has(.was-thread:empty)) + .was-ask { border-top: 1px solid #2a3942; }
+#was-msg-pop .was-body:not(:has(.was-thread:empty)) + .was-ask { border-top: 1px solid var(--wsp-line); }
+#was-msg-pop .was-ask textarea { height: 38px; padding: 8px 12px; }
+#was-msg-pop .was-ask button { width: 38px; height: 38px; }
+body:not(.dark) #was-date-pop input { color-scheme: light; }
