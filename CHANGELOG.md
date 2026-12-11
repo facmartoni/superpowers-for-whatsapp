@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-11
+
+- Buttons use a darker green with white text, for better contrast.
+
 ## 0.5.0 - 2026-12-11
 
 - New look that matches WhatsApp Web: green accent, flat buttons and panels,

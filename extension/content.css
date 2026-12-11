@@ -4,6 +4,11 @@
 :is(#was-bar, #was-date-pop, #was-summary-panel, #was-msg-pop, #was-msg-btn) {
   --wsp-accent: var(--WDS-accent, #21c063);
   --wsp-on-accent: var(--WDS-content-on-accent, #0a0a0a);
+  /* Buttons: a darker WhatsApp green, so white text has enough contrast
+     (5.3:1 against #fff). */
+  --wsp-button: #167c40;
+  --wsp-button-hover: #13703a;
+  --wsp-on-button: #fff;
   --wsp-surface: var(--WDS-surface-elevated-default, #1d1f1f);
   --wsp-surface-2: var(--WDS-surface-elevated-emphasized, #242626);
   --wsp-hover: var(--WDS-surface-highlight, rgba(255, 255, 255, 0.1));
@@ -30,8 +35,8 @@
 #was-bar button {
   padding: 8px 16px;
   border: none;
-  background: var(--wsp-accent);
-  color: var(--wsp-on-accent);
+  background: var(--wsp-button);
+  color: var(--wsp-on-button);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -39,9 +44,9 @@
   cursor: pointer;
 }
 /* Extra right padding: the pill's rounded end makes a centered icon look left. */
-#was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(0, 0, 0, 0.15); }
+#was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
 #was-bar .was-date svg { display: block; }
-#was-bar button:hover { filter: brightness(0.92); }
+#was-bar button:hover { background: var(--wsp-button-hover); }
 #was-bar.was-busy { opacity: 0.6; pointer-events: none; }
 
 #was-date-pop {
@@ -86,8 +91,8 @@
   cursor: pointer;
 }
 #was-date-pop button:hover { background: var(--wsp-hover); color: var(--wsp-text); }
-#was-date-pop .was-go { background: var(--wsp-accent); border-color: var(--wsp-accent); color: var(--wsp-on-accent); font-weight: 500; padding: 7px; }
-#was-date-pop .was-go:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); filter: brightness(0.92); }
+#was-date-pop .was-go { background: var(--wsp-button); border-color: var(--wsp-button); color: var(--wsp-on-button); font-weight: 500; padding: 7px; }
+#was-date-pop .was-go:hover { background: var(--wsp-button-hover); border-color: var(--wsp-button-hover); color: var(--wsp-on-button); }
 #was-date-pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--wsp-line); }
 #was-date-pop .was-count-row { display: flex; align-items: center; gap: 6px; }
 #was-date-pop .was-count-row input { width: 64px; min-width: 0; }
@@ -180,7 +185,7 @@
   vertical-align: 1px;
   cursor: pointer;
 }
-:is(#was-summary-panel, #was-msg-pop) button.was-ref:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); }
+:is(#was-summary-panel, #was-msg-pop) button.was-ref:hover { background: var(--wsp-button); color: var(--wsp-on-button); }
 
 @keyframes was-flash {
   0%, 60% { background-color: rgba(33, 192, 99, 0.25); }
@@ -238,11 +243,11 @@
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  background: var(--wsp-accent);
-  color: var(--wsp-on-accent);
+  background: var(--wsp-button);
+  color: var(--wsp-on-button);
 }
 :is(#was-summary-panel, #was-msg-pop) .was-ask button svg { display: block; }
-:is(#was-summary-panel, #was-msg-pop) .was-ask button:hover { background: var(--wsp-accent); color: var(--wsp-on-accent); filter: brightness(0.92); }
+:is(#was-summary-panel, #was-msg-pop) .was-ask button:hover { background: var(--wsp-button-hover); color: var(--wsp-on-button); }
 :is(#was-summary-panel, #was-msg-pop) .was-ask button:disabled { opacity: 0.5; cursor: progress; }
 
 /* Ask button beside the message under the mouse: a plain icon, like
