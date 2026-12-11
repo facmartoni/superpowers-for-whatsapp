@@ -350,7 +350,7 @@
       })
       .replace(REFS_RE, (m) =>
         m.match(/\d+/g)
-          .map((n) => ` <button type="button" class="was-ref" data-ref="${n}" title="Go to message">↗</button>`)
+          .map((n) => ` <button type="button" class="was-ref" data-ref="${n}" title="Go to message"><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4"/></svg></button>`)
           .join("")
       )
       .replace(/`([^`]+)`/g, "<code>$1</code>")

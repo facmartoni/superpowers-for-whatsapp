@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-11
+
+- The "go to message" buttons use a short arrow icon instead of the ↗
+  character, and sit centered on the text line.
+
 ## 0.5.2 - 2026-12-11
 
 - Fixed the message question box going off screen while an answer grows.

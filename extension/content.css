@@ -185,6 +185,15 @@
   vertical-align: 1px;
   cursor: pointer;
 }
+:is(#was-summary-panel, #was-msg-pop) button.was-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  padding: 0 5px;
+  vertical-align: -3px;
+}
+:is(#was-summary-panel, #was-msg-pop) button.was-ref svg { display: block; }
 :is(#was-summary-panel, #was-msg-pop) button.was-ref:hover { background: var(--wsp-button); color: var(--wsp-on-button); }
 
 @keyframes was-flash {
