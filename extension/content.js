@@ -337,8 +337,17 @@
   const REFS_RE = /\s*\[#\d+(?:\s*,\s*#?\d+)*\]/g;
   const stripRefs = (md) => md.replace(REFS_RE, "");
 
+  // Links become placeholders first, so the other marks never touch a URL.
+  const LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g;
+  const linkHtml = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+
   function inlineMarkdown(s) {
+    const links = [];
     return s
+      .replace(LINK_RE, (_, text, url, bare) => {
+        links.push(url ? linkHtml(url, text) : linkHtml(bare, bare));
+        return `\u0000${links.length - 1}\u0000`;
+      })
       .replace(REFS_RE, (m) =>
         m.match(/\d+/g)
           .map((n) => ` <button type="button" class="was-ref" data-ref="${n}" title="Go to message">↗</button>`)
@@ -347,7 +356,7 @@
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
       .replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,;:!?]|$)/g, "$1<i>$2</i>")
-      .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/\u0000(\d+)\u0000/g, (_, i) => links[i]);
   }
 
   function renderMarkdown(md) {
@@ -495,7 +504,10 @@
     el.className = `was-turn was-${role}`;
     setTurn(el, { md, text, error, pending });
     thread.appendChild(el);
-    el.scrollIntoView({ block: "end", behavior: "smooth" });
+    // Scroll only the box's own body. scrollIntoView would also scroll
+    // WhatsApp's containers and could push the box off screen.
+    const body = thread.closest(".was-body");
+    body?.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
     return el;
   }
 
@@ -751,14 +763,44 @@
   let msgConvo = null; // { id, row, chat, messages, refIds, focus, history }
   let msgBusy = false;
 
+  let msgResize = null; // ResizeObserver on the popover's parts
+
   function closeMsgPop() {
+    msgResize?.disconnect();
+    msgResize = null;
     document.getElementById(MSG_POP_ID)?.remove();
     msgConvo = null;
   }
 
+  // The popover's height is set from its content, so it can animate (CSS
+  // transition on height) and so positionMsgPop knows the final size while
+  // the transition runs.
+  const MSG_POP_MAX_H = 360;
+  function msgPopHeight(pop) {
+    const part = (sel) => pop.querySelector(sel)?.offsetHeight || 0;
+    const thread = pop.querySelector(".was-thread");
+    const body = thread?.childElementCount ? thread.offsetHeight + 1 : 0; // + the form's top border
+    return Math.min(MSG_POP_MAX_H, part(".was-head") + body + part(".was-ask"));
+  }
+
+  function fitMsgPop() {
+    const pop = document.getElementById(MSG_POP_ID);
+    if (!pop || !msgConvo) return;
+    const h = msgPopHeight(pop);
+    if (h && h !== msgConvo.height) {
+      msgConvo.height = h;
+      pop.style.height = `${h}px`;
+      positionMsgPop(true);
+    }
+  }
+
   // Beside the top of the bubble, where its button was, if there is room;
-  // else below or above it. Always inside the visible message list.
-  function positionMsgPop() {
+  // else below or above it. Always inside the visible message list. The side
+  // is chosen once, so a growing answer never makes the popover jump to the
+  // other side; it grows down, or up when it sits above the message, and
+  // slides back inside the list when it would leave it. animate glides to
+  // the new place (size changes); scrolling follows the message at once.
+  function positionMsgPop(animate = false) {
     const pop = document.getElementById(MSG_POP_ID);
     const main = mainPane();
     if (!pop || !msgConvo) return;
@@ -771,21 +813,27 @@
     const b = bubble.getBoundingClientRect();
     const a = listArea(msgConvo.row);
     const w = pop.offsetWidth;
-    const h = pop.offsetHeight;
+    const h = msgConvo.height || pop.offsetHeight;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
     const outgoing = b.left + b.width / 2 > a.left + a.width / 2;
+    if (!msgConvo.side) {
+      const room = outgoing ? b.left - a.left : a.right - b.right;
+      if (room - 16 >= w) msgConvo.side = "beside";
+      // Below if the full-size box fits there, else above.
+      else msgConvo.side = b.bottom + 6 + MSG_POP_MAX_H <= a.bottom - 8 ? "below" : "above";
+    }
     let x;
     let y;
-    if (!outgoing && a.right - b.right - 16 >= w) x = b.right + 8;
-    else if (outgoing && b.left - a.left - 16 >= w) x = b.left - w - 8;
-    if (x != null) {
+    if (msgConvo.side === "beside") {
+      x = outgoing ? b.left - w - 8 : b.right + 8;
       y = b.top;
     } else {
       x = outgoing ? b.right - w : b.left;
-      y = b.bottom + 6 + h <= a.bottom - 8 ? b.bottom + 6 : b.top - h - 6;
+      y = msgConvo.side === "below" ? b.bottom + 6 : b.top - h - 6;
     }
     x = clamp(x, a.left + 8, a.right - w - 8);
-    y = clamp(y, a.top + 8, a.bottom - h - 8);
+    y = clamp(y, a.top + 8, Math.max(a.top + 8, a.bottom - h - 8));
+    pop.classList.toggle("was-glide", animate);
     pop.style.left = `${Math.round(x)}px`;
     pop.style.top = `${Math.round(y)}px`;
   }
@@ -839,7 +887,11 @@
 
     const id = row.getAttribute("data-id");
     msgConvo = { id, row, history: [] };
+    msgConvo.height = msgPopHeight(pop);
+    pop.style.height = `${msgConvo.height}px`;
     positionMsgPop();
+    msgResize = new ResizeObserver(fitMsgPop);
+    for (const el of pop.querySelectorAll(".was-head, .was-thread, .was-ask")) msgResize.observe(el);
     pop.querySelector("textarea").focus();
 
     try {

@@ -162,7 +162,7 @@
 :is(#was-summary-panel, #was-msg-pop) .was-body li { margin: 6px 0; padding-left: 2px; }
 :is(#was-summary-panel, #was-msg-pop) .was-body li::marker { color: var(--wsp-muted); }
 :is(#was-summary-panel, #was-msg-pop) .was-body b { font-weight: 600; color: var(--wsp-text); }
-:is(#was-summary-panel, #was-msg-pop) .was-body a { color: var(--wsp-link); word-break: break-all; }
+:is(#was-summary-panel, #was-msg-pop) .was-body a { color: var(--wsp-link); overflow-wrap: anywhere; }
 :is(#was-summary-panel, #was-msg-pop) .was-body code {
   padding: 1px 4px;
   border-radius: 4px;
@@ -289,7 +289,13 @@
   box-shadow: var(--wsp-shadow);
   font-size: 14.2px;
   line-height: 1.45;
+  overflow: hidden;
+  /* The script sets the height from the content, so it grows smoothly. */
+  transition: height 0.2s ease;
+  animation: was-pop-in 0.16s ease-out;
 }
+/* Size changes also glide the box to its new place; scrolling does not. */
+#was-msg-pop.was-glide { transition: height 0.2s ease, top 0.2s ease, left 0.2s ease; }
 #was-msg-pop .was-head { padding: 6px 6px 6px 12px; }
 #was-msg-pop .was-logo { width: 16px; height: 16px; }
 #was-msg-pop .was-title { font-size: 13px; color: var(--wsp-muted); }
@@ -302,3 +308,21 @@
 #was-msg-pop .was-ask textarea { height: 38px; padding: 8px 12px; }
 #was-msg-pop .was-ask button { width: 38px; height: 38px; }
 body:not(.dark) #was-date-pop input { color-scheme: light; }
+
+/* Motion: boxes fade and rise in, new turns fade in. */
+@keyframes was-pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes was-fade-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+#was-summary-panel, #was-date-pop { animation: was-pop-in 0.16s ease-out; }
+:is(#was-summary-panel, #was-msg-pop) .was-turn { animation: was-fade-in 0.2s ease-out; }
+:is(#was-bar, #was-date-pop, #was-summary-panel, #was-msg-pop) button { transition: background-color 0.12s, color 0.12s, filter 0.12s; }
+@media (prefers-reduced-motion: reduce) {
+  #was-summary-panel, #was-date-pop, #was-msg-pop,
+  :is(#was-summary-panel, #was-msg-pop) .was-turn { animation: none; }
+  #was-msg-pop, #was-msg-pop.was-glide { transition: none; }
+}

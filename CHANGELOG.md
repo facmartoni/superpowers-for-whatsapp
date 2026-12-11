@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-11
+
+- Fixed the message question box going off screen while an answer grows.
+  It now resizes and moves back inside the chat as its content changes,
+  and keeps the side of the message it opened on.
+- Boxes fade in, new answers fade in, and the question box grows and moves
+  smoothly. Motion is off when the system asks for reduced motion.
+- Fixed Markdown links like `[title](https://…)` showing as raw text.
+
 ## 0.5.1 - 2026-12-11
 
 - Buttons use a darker green with white text, for better contrast.
