@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.4 - 2026-12-11
+
+- A click outside the message question box now always closes it, also after
+  a question or while an answer is on its way.
+- A click outside the options menu closes it.
+
 ## 0.5.3 - 2026-12-11
 
 - The "go to message" buttons use a short arrow icon instead of the ↗

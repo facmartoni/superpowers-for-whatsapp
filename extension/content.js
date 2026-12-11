@@ -770,6 +770,7 @@
     msgResize = null;
     document.getElementById(MSG_POP_ID)?.remove();
     msgConvo = null;
+    msgBusy = false; // an answer still on its way lands in the removed box
   }
 
   // The popover's height is set from its content, so it can animate (CSS
@@ -871,7 +872,9 @@
       const b = e.target.closest("[data-ref]");
       if (b) goToMessage(Number(b.dataset.ref), msgConvo);
     });
-    const box = { root: pop, setBusy: setMsgBusy };
+    // Only this box's request may change the busy state: after it closes,
+    // another box may be open and busy.
+    const box = { root: pop, setBusy: (on) => pop.isConnected && setMsgBusy(on) };
     let pending = null; // a question typed before the context was ready
     wireAsk(pop.querySelector(".was-ask"), (q) => {
       if (msgBusy) return false;
@@ -914,7 +917,7 @@
   }
 
   // Follow the message while the chat scrolls; close when clicking elsewhere
-  // before anything was asked, or when another chat opens.
+  // or when another chat opens.
   document.addEventListener(
     "scroll",
     () => {
@@ -925,9 +928,12 @@
   document.addEventListener(
     "mousedown",
     (e) => {
+      // The options menu: its own ⌄ button toggles it.
+      const menu = document.getElementById(POP_ID);
+      if (menu && !menu.contains(e.target) && !e.target.closest?.(`#${BAR_ID} .was-date`)) menu.remove();
       const pop = document.getElementById(MSG_POP_ID);
       if (!pop || pop.contains(e.target) || e.target.closest?.(`#${MSG_BTN_ID}`)) return;
-      if (!msgConvo?.history.length && !msgBusy) closeMsgPop();
+      closeMsgPop();
     },
     true
   );
