@@ -81,7 +81,8 @@ function askPrompt(chat, messages, history, question, focus) {
 // piece and { type: "reset" } when the text so far is dropped, and the
 // promise resolves to the whole text. web turns on web search.
 
-function viaClaude(settings, system, prompt, onEvent, web) {
+// signal: an AbortSignal; aborting drops the request and stops the model.
+function viaClaude(settings, system, prompt, onEvent, web, signal) {
   return new Promise((resolve, reject) => {
     let port;
     try {
@@ -90,6 +91,13 @@ function viaClaude(settings, system, prompt, onEvent, web) {
       return reject(new Error(`Local Claude host unavailable (${e.message || e}). Run native-host/install.sh.`));
     }
     let done = false;
+    // Disconnecting makes the browser stop the native host.
+    signal?.addEventListener("abort", () => {
+      if (done) return;
+      done = true;
+      port.disconnect();
+      reject(new Error("Cancelled."));
+    });
     port.onMessage.addListener((msg) => {
       if (msg?.type === "delta" || msg?.type === "reset") return onEvent(msg);
       done = true;
@@ -106,13 +114,14 @@ function viaClaude(settings, system, prompt, onEvent, web) {
   });
 }
 
-async function viaGemini(settings, system, prompt, onEvent, web) {
+async function viaGemini(settings, system, prompt, onEvent, web, signal) {
   if (!settings.geminiKey) throw new Error("No Gemini API key set (extension options).");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     settings.geminiModel
   )}:streamGenerateContent?alt=sse`;
   const r = await fetch(url, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", "x-goog-api-key": settings.geminiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
@@ -157,20 +166,20 @@ async function viaGemini(settings, system, prompt, onEvent, web) {
 
 // Try local Claude, then Gemini, as the provider setting allows.
 // onEvent gets { type: "delta", text } and { type: "reset" } before a fallback.
-async function complete(settings, system, prompt, onEvent, web = false) {
+async function complete(settings, system, prompt, onEvent, web = false, signal) {
   const errors = [];
   if (settings.provider !== "gemini") {
     try {
-      const text = await viaClaude(settings, system, prompt, onEvent, web);
+      const text = await viaClaude(settings, system, prompt, onEvent, web, signal);
       return { ok: true, provider: `Claude (${settings.claudeModel}, local)`, text };
     } catch (e) {
       errors.push(e.message);
-      if (settings.provider === "claude") return { ok: false, error: errors.join("\n") };
+      if (settings.provider === "claude" || signal?.aborted) return { ok: false, error: errors.join("\n") };
       onEvent({ type: "reset" });
     }
   }
   try {
-    const text = await viaGemini(settings, system, prompt, onEvent, web);
+    const text = await viaGemini(settings, system, prompt, onEvent, web, signal);
     return { ok: true, provider: `Gemini (${settings.geminiModel})`, text };
   } catch (e) {
     errors.push(e.message);
@@ -178,18 +187,18 @@ async function complete(settings, system, prompt, onEvent, web = false) {
   }
 }
 
-async function run(msg, onEvent) {
+async function run(msg, onEvent, signal) {
   const settings = await api.storage.local.get(DEFAULTS);
   if (msg.type === "summarize") {
     const system = systemPrompt(settings.language || DEFAULTS.language);
-    return complete(settings, system, userPrompt(msg.chat, msg.messages), onEvent);
+    return complete(settings, system, userPrompt(msg.chat, msg.messages), onEvent, false, signal);
   }
   if (msg.type === "ask") {
     const focus = Number(msg.focus) || 0;
     const prompt = askPrompt(msg.chat, msg.messages, msg.history || [], msg.question, focus);
     const web = settings.webSearch !== false;
     const system = focus ? focusSystemPrompt(web) : askSystemPrompt(web);
-    return complete(settings, system, prompt, onEvent, web);
+    return complete(settings, system, prompt, onEvent, web, signal);
   }
   return { ok: false, error: "unknown request" };
 }
@@ -199,10 +208,15 @@ async function run(msg, onEvent) {
 api.runtime.onConnect.addListener((port) => {
   if (port.name !== "stream") return;
   let open = true;
-  port.onDisconnect.addListener(() => (open = false));
+  // The page drops the port when its box closes: stop the model too.
+  const ac = new AbortController();
+  port.onDisconnect.addListener(() => {
+    open = false;
+    ac.abort();
+  });
   const send = (m) => open && port.postMessage(m);
   port.onMessage.addListener((msg) => {
-    run(msg, send)
+    run(msg, send, ac.signal)
       .then((res) => send({ type: "done", ...res }))
       .catch((e) => send({ type: "done", ok: false, error: String(e.message || e) }));
   });

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.5.5 - 2026-12-11
+
+- A click outside the summary panel closes it.
+- Closing the summary panel or the question box while the model is still
+  writing now stops the request. Before, a closed summary panel could open
+  again when the summary arrived.
+
 ## 0.5.4 - 2026-12-11
 
 - A click outside the message question box now always closes it, also after

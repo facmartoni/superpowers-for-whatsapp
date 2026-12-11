@@ -137,6 +137,10 @@ def stream(msg):
             err = proc.stderr.read().strip()[-800:]
         finally:
             timer.cancel()
+            # The browser closes the pipe when the user closes the box:
+            # writing then fails, and claude must not keep running.
+            if proc.poll() is None:
+                proc.kill()
     if result is None and proc.returncode != 0:
         if proc.returncode == -9:
             return {"type": "done", "ok": False, "error": f"claude timed out after {TIMEOUT_S}s"}

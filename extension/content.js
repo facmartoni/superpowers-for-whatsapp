@@ -387,6 +387,15 @@
   // The conversation behind the open panel. history holds the summary as the
   // first assistant turn, then each question and answer.
   let convo = null; // { chat, messages, refIds, focus?, history: [{ role, content }] }
+  // Counts summary runs; closing the panel bumps it, so a run still going
+  // knows its panel is gone and stops instead of opening it again.
+  let panelRun = 0;
+
+  function closePanel() {
+    panelRun++;
+    document.getElementById(PANEL_ID)?.remove();
+    convo = null;
+  }
 
   function ensurePanel() {
     let panel = document.getElementById(PANEL_ID);
@@ -410,10 +419,7 @@
         <button type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6v6.5L16 12 3.4 13.9z"/></svg></button>
       </form>`;
     panel.querySelector(".was-logo").src = api.runtime.getURL("icons/icon-32.png");
-    panel.querySelector(".was-close").onclick = () => {
-      panel.remove();
-      convo = null;
-    };
+    panel.querySelector(".was-close").onclick = closePanel;
     panel.querySelector(".was-body").addEventListener("click", (e) => {
       const b = e.target.closest("[data-ref]");
       if (b) goToMessage(Number(b.dataset.ref));
@@ -477,7 +483,7 @@
   }
 
   // Header and status. body/html replace the summary area.
-  function showPanel({ title, body, html, meta, error, keepThread }) {
+  function showPanelNow({ title, body, html, meta, error, keepThread }) {
     const panel = ensurePanel();
     panel.querySelector(".was-title").textContent = title;
     const metaEl = panel.querySelector(".was-meta");
@@ -558,7 +564,9 @@
   // Sends a request to the background worker and streams the reply.
   // onText(fullTextSoFar, status) runs as text arrives, at most once per
   // frame. status says what the model is doing while there is no text yet.
-  function streamRequest(msg, onText) {
+  // live(), if given, is checked as text arrives: once it returns false (its
+  // box was closed), the request is dropped, which also stops the model.
+  function streamRequest(msg, onText, live = () => true) {
     return new Promise((resolve) => {
       const port = api.runtime.connect({ name: "stream" });
       let text = "";
@@ -567,6 +575,7 @@
       let settled = false;
       const flush = () => {
         frame = 0;
+        if (!live()) return finish({ ok: false, cancelled: true, error: "Closed." });
         onText(text, status);
       };
       const finish = (res) => {
@@ -609,6 +618,9 @@
     setBusy(true);
     convo = null;
     document.getElementById(POP_ID)?.remove();
+    const run = ++panelRun;
+    const live = () => run === panelRun;
+    const showPanel = (o) => live() && showPanelNow(o);
     try {
       showPanel({
         title: "Summarizing…",
@@ -620,6 +632,7 @@
         onProgress: (n) =>
           showPanel({ title: "Summarizing…", body: `Loading older messages… (${n} loaded)` }),
       });
+      if (!live()) return; // closed while loading: do not call the model
       if (!messages.length) throw new Error("No messages found to summarize.");
       showPanel({ title: "Summarizing…", body: `Sending ${messages.length} messages to the model…` });
 
@@ -628,9 +641,12 @@
       const title = chat ? `Summary: ${chat}` : "Summary";
       // Refs work while streaming, so set the conversation up front.
       convo = { chat, messages: payload, refIds, history: [] };
-      const res = await streamRequest({ type: "summarize", chat, messages: payload }, (text) =>
-        showPanel({ title, html: renderMarkdown(text), meta: "Writing…" })
+      const res = await streamRequest(
+        { type: "summarize", chat, messages: payload },
+        (text) => showPanel({ title, html: renderMarkdown(text), meta: "Writing…" }),
+        live
       );
+      if (!live()) return;
       if (!res?.ok) throw new Error(res?.error || "Unknown error");
       convo.history.push({ role: "assistant", content: res.text });
       const label =
@@ -645,6 +661,7 @@
         meta: `${label} · via ${res.provider}`,
       });
     } catch (e) {
+      if (!live()) return;
       convo = null;
       showPanel({ title: "Summary failed", body: String(e.message || e), error: true });
     } finally {
@@ -654,6 +671,7 @@
 
   // Asks a question in conversation c and streams the answer into box:
   // { root, setBusy }, where root holds .was-body, .was-thread and a textarea.
+  // Closing root drops the request.
   async function askIn(c, question, box) {
     const thread = box.root.querySelector(".was-thread");
     const body = box.root.querySelector(".was-body");
@@ -667,7 +685,8 @@
           if (!answerEl) return;
           setTurn(answerEl, text ? { md: text } : { text: status || "Thinking…", pending: true });
           keepScrolledDown(body);
-        }
+        },
+        () => box.root.isConnected
       );
       if (!res?.ok) throw new Error(res?.error || "Unknown error");
       c.history.push({ role: "user", content: question }, { role: "assistant", content: res.text });
@@ -928,9 +947,18 @@
   document.addEventListener(
     "mousedown",
     (e) => {
+      const inside = (id) => document.getElementById(id)?.contains(e.target);
       // The options menu: its own ⌄ button toggles it.
       const menu = document.getElementById(POP_ID);
       if (menu && !menu.contains(e.target) && !e.target.closest?.(`#${BAR_ID} .was-date`)) menu.remove();
+      // The summary panel. The bar and the options menu start a new summary,
+      // which replaces it anyway; the message box and its button sit on top.
+      if (
+        document.getElementById(PANEL_ID) &&
+        ![PANEL_ID, BAR_ID, POP_ID, MSG_POP_ID, MSG_BTN_ID].some(inside)
+      ) {
+        closePanel();
+      }
       const pop = document.getElementById(MSG_POP_ID);
       if (!pop || pop.contains(e.target) || e.target.closest?.(`#${MSG_BTN_ID}`)) return;
       closeMsgPop();
