@@ -35,7 +35,8 @@
   expression means, or anything else about it. Answers use up to 20
   messages before it and 5 after as context. Questions can search the web,
   so answers about products, news or new terms are current.
-- **Copy messages as LLM context.** Click **Copy last 15 as LLM context**,
+- **Copy messages as LLM context.** Set how many messages with the slider in
+  the button (1 to 50, 5 by default), click **Copy last N as LLM context**,
   then paste into Claude, ChatGPT or any other assistant. With photos,
   videos, voice notes or files in those messages, you paste one zip: a
   `chat.md` transcript plus a `media/` folder. Without media, you paste the
@@ -88,7 +89,7 @@ The script registers the host for Chrome, Chromium, Brave, Edge, Arc and
 Firefox, for each one that is installed. Rerun it after you move the folder
 or reinstall `claude`. Windows is not supported yet.
 
-The host also puts the zip of **Copy last 15 as LLM context** on the
+The host also puts the zip of **Copy last N as LLM context** on the
 clipboard, because browsers do not let extensions copy files. On Linux that
 needs `wl-clipboard` or `xclip`. Without the host, the zip is downloaded and
 the transcript is copied as text.
@@ -140,7 +141,7 @@ Click the toolbar icon to open the options.
 - With web search on, the model may search the web to answer a question.
   It writes the search queries, so they can include words from the chat.
   Turn it off in the options. Summaries never search.
-- **Copy last 15 as LLM context** sends nothing to a model. It downloads the
+- **Copy last N as LLM context** sends nothing to a model. It downloads the
   media from WhatsApp and puts the result on your clipboard. The native host
   keeps the zip in `~/Library/Caches/wa-superpowers` (macOS) or
   `~/.cache/wa-superpowers` (Linux), readable only by you. Each copy deletes

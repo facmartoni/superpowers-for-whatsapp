@@ -46,7 +46,31 @@
 /* Extra right padding: the pill's rounded end makes a centered icon look left. */
 #was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
 #was-bar .was-date svg { display: block; }
-#was-bar .was-context { display: flex; align-items: center; gap: 6px; }
+/* Copy button and its slider: one segment of the bar. */
+#was-bar .was-context-box { display: flex; align-items: center; padding-right: 14px; background: var(--wsp-button); transition: background-color 0.12s; }
+#was-bar .was-context-box:hover, #was-bar .was-context-box:hover .was-context { background: var(--wsp-button-hover); }
+#was-bar .was-context { display: flex; align-items: center; gap: 6px; padding-right: 10px; }
+/* Room for two digits, so the slider stays put while it is dragged. */
+#was-bar .was-context span { min-width: 12.6em; text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#was-bar .was-context-count {
+  appearance: none;
+  width: 90px;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#was-bar .was-context-count::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #fff var(--fill), rgba(255, 255, 255, 0.35) var(--fill));
+}
+#was-bar .was-context-count::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
+#was-bar .was-context-count::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); }
+#was-bar .was-context-count::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
+#was-bar .was-context-count::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+#was-bar .was-context-count:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+#was-bar .was-context-count:disabled { opacity: 0.5; cursor: progress; }
 #was-bar .was-context svg { flex: none; }
 #was-bar .was-context:disabled { cursor: progress; }
 #was-bar .was-main { border-left: 1px solid rgba(255, 255, 255, 0.2); }

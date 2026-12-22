@@ -1038,9 +1038,11 @@
 
   // ---------- Copy the last messages as context for an LLM ----------
 
-  const COPY_COUNT = 15;
-  const COPY_LABEL = `Copy last ${COPY_COUNT} as LLM context`;
-  const COPY_TITLE = `Copy the last ${COPY_COUNT} messages, with photos, audio and files, to paste into an LLM`;
+  const COPY_MAX = 50;
+  let copyCount = 5; // set with the slider in the button
+  const copyLabel = () => `Copy last ${copyCount} as LLM context`;
+  const copyTitle = () =>
+    `Copy the last ${copyCount === 1 ? "message" : `${copyCount} messages`}, with photos, audio and files, to paste into an LLM`;
   let copying = false;
 
   // Asks page.js, which can reach WhatsApp's message store, for the last
@@ -1117,7 +1119,8 @@
       btn.querySelector("span").textContent = text;
       btn.title = title;
     };
-    btn.disabled = true;
+    const slider = document.querySelector(`#${BAR_ID} .was-context-count`);
+    btn.disabled = slider.disabled = true;
     show("Copying…");
     // Start the clipboard write now, while the click still allows it. Its
     // text arrives later; rejecting it leaves the clipboard alone.
@@ -1133,7 +1136,7 @@
       if (err) throw err;
     };
     try {
-      const data = await exportFromPage(COPY_COUNT, (done, total) => total && show(`Copying… ${Math.min(done, total)}/${total} files`));
+      const data = await exportFromPage(copyCount, (done, total) => total && show(`Copying… ${Math.min(done, total)}/${total} files`));
       if (!data.messages.length) throw new Error("No messages to copy.");
       const { text: md, files } = globalThis.wasExport.transcript(data);
       const missing = data.messages.filter((m) => m.media?.missing).length;
@@ -1159,10 +1162,34 @@
       show("Copy failed", String(e.message || e));
       console.warn("[Superpowers for WhatsApp] copy failed:", e);
     } finally {
-      btn.disabled = false;
+      btn.disabled = slider.disabled = false;
       copying = false;
-      setTimeout(() => !copying && show(COPY_LABEL, COPY_TITLE), 4000);
+      clearTimeout(showCopyLabel.t);
+      showCopyLabel.t = setTimeout(() => !copying && showCopyLabel(), 4000);
     }
+  }
+
+  function showCopyLabel() {
+    const btn = document.querySelector(`#${BAR_ID} .was-context`);
+    if (!btn) return;
+    btn.querySelector("span").textContent = copyLabel();
+    btn.title = copyTitle();
+  }
+
+  function wireCopySlider(slider) {
+    const fill = () => slider.style.setProperty("--fill", `${((copyCount - 1) / (COPY_MAX - 1)) * 100}%`);
+    fill();
+    slider.addEventListener("input", () => {
+      copyCount = Number(slider.value);
+      fill();
+      showCopyLabel();
+    });
+    // Give the keyboard back to WhatsApp after a drag, but keep the keys that
+    // move the slider from also moving WhatsApp's own lists.
+    slider.addEventListener("pointerup", () => slider.blur());
+    slider.addEventListener("keydown", (e) => {
+      if (/^(Arrow|Page|Home|End)/.test(e.key)) e.stopPropagation();
+    });
   }
 
   // <input type="datetime-local"> value for a Date, in local time.
@@ -1238,10 +1265,14 @@
       bar = document.createElement("div");
       bar.id = BAR_ID;
       bar.innerHTML = `
-        <button type="button" class="was-context" title="${COPY_TITLE}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">${COPY_LABEL}</span></button>
+        <div class="was-context-box">
+          <button type="button" class="was-context" title="${copyTitle()}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">${copyLabel()}</span></button>
+          <input type="range" class="was-context-count" min="1" max="${COPY_MAX}" step="1" value="${copyCount}" title="How many messages to copy" aria-label="How many messages to copy">
+        </div>
         <button type="button" class="was-main"></button>
         <button type="button" class="was-date" title="More summary options" aria-label="More summary options" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
       bar.querySelector(".was-context").addEventListener("click", onCopyContext);
+      wireCopySlider(bar.querySelector(".was-context-count"));
       bar.querySelector(".was-main").addEventListener("click", () => onSummarize());
       bar.querySelector(".was-date").addEventListener("click", toggleDatePopover);
       document.body.appendChild(bar);

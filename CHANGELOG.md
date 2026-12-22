@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-22
+
+- The copy button has a slider for how many messages to copy, from 1 to 50.
+  The default is now 5 instead of 15.
+
 ## 0.6.0 - 2026-12-22
 
 - New button: **Copy last 15 as LLM context**. It copies the last 15
