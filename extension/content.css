@@ -46,6 +46,10 @@
 /* Extra right padding: the pill's rounded end makes a centered icon look left. */
 #was-bar .was-date { display: flex; align-items: center; justify-content: center; padding: 8px 14px 8px 10px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
 #was-bar .was-date svg { display: block; }
+#was-bar .was-context { display: flex; align-items: center; gap: 6px; }
+#was-bar .was-context svg { flex: none; }
+#was-bar .was-context:disabled { cursor: progress; }
+#was-bar .was-main { border-left: 1px solid rgba(255, 255, 255, 0.2); }
 #was-bar button:hover { background: var(--wsp-button-hover); }
 #was-bar.was-busy { opacity: 0.6; pointer-events: none; }
 

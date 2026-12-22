@@ -30,5 +30,8 @@ Reports about these areas are most useful:
   except WebSearch, in an empty temporary folder. WebSearch is on only for
   questions, and only while the "search the web" option is on. WebFetch is
   never on, so an injected message cannot make the model open its URL. It checks the model name against a strict pattern.
+- To copy a zip, the native host writes only to its own cache folder. It
+  accepts a plain `.zip` file name, with no path. Names of files inside the
+  zip come from chat messages, so the extension strips path parts from them.
 - The extension escapes chat text and model output before it renders them.
   Links open with `rel="noopener noreferrer"`.

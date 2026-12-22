@@ -35,6 +35,11 @@
   expression means, or anything else about it. Answers use up to 20
   messages before it and 5 after as context. Questions can search the web,
   so answers about products, news or new terms are current.
+- **Copy messages as LLM context.** Click **Copy last 15 as LLM context**,
+  then paste into Claude, ChatGPT or any other assistant. With photos,
+  videos, voice notes or files in those messages, you paste one zip: a
+  `chat.md` transcript plus a `media/` folder. Without media, you paste the
+  transcript as text. An album counts as one message.
 - **Jump to the source.** Each point in a summary ends with ↗ buttons. Click
   one to scroll to that message and highlight it.
 - **Ask follow-up questions.** Type a question under the summary, such as
@@ -83,6 +88,11 @@ The script registers the host for Chrome, Chromium, Brave, Edge, Arc and
 Firefox, for each one that is installed. Rerun it after you move the folder
 or reinstall `claude`. Windows is not supported yet.
 
+The host also puts the zip of **Copy last 15 as LLM context** on the
+clipboard, because browsers do not let extensions copy files. On Linux that
+needs `wl-clipboard` or `xclip`. Without the host, the zip is downloaded and
+the transcript is copied as text.
+
 Skip this step to use Gemini only.
 
 ### 2. Extension
@@ -130,6 +140,11 @@ Click the toolbar icon to open the options.
 - With web search on, the model may search the web to answer a question.
   It writes the search queries, so they can include words from the chat.
   Turn it off in the options. Summaries never search.
+- **Copy last 15 as LLM context** sends nothing to a model. It downloads the
+  media from WhatsApp and puts the result on your clipboard. The native host
+  keeps the zip in `~/Library/Caches/wa-superpowers` (macOS) or
+  `~/.cache/wa-superpowers` (Linux), readable only by you. Each copy deletes
+  zips older than one hour.
 - Nothing goes to any other server. The extension has no analytics.
 - Settings, including the Gemini key, stay in the browser's extension storage.
 
@@ -155,7 +170,11 @@ answer text, or the words of a web search. See [SECURITY.md](SECURITY.md) to rep
   divider by its text, in English, Spanish, Portuguese, German, French and
   Italian. A WhatsApp update can break this; please
   [open an issue](https://github.com/facmartoni/superpowers-for-whatsapp/issues).
-- Media without a caption is sent as a tag, such as `[image/video]` or
+- Copying as LLM context reads WhatsApp Web's internal message store, which
+  a WhatsApp update can also break. View-once media is never copied, and
+  media over 200 MB in total is left out. Old media that WhatsApp no longer
+  has needs your phone online. The transcript names whatever is missing.
+- In summaries and questions, media without a caption is sent as a tag, such as `[image/video]` or
   `[voice note]`. Voice notes are not transcribed.
 
 ## Development
@@ -166,10 +185,12 @@ extension and the WhatsApp tab.
 | Path | Purpose |
 | --- | --- |
 | `extension/content.js` | Reads the chat, draws the buttons and the panel |
-| `extension/background.js` | Prompts and provider calls |
+| `extension/page.js` | Runs in WhatsApp's own page context: reads messages and media for the copy button |
+| `extension/export.js` | Builds the transcript and the zip |
+| `extension/background.js` | Prompts, provider calls and the link to the native host |
 | `extension/options.*` | Settings page |
 | `extension/icons/` | Logo source (`logo.svg`), 1024 px export and PNG icons |
-| `native-host/host.py` | Native messaging host that runs `claude -p` |
+| `native-host/host.py` | Native messaging host: runs `claude -p`, copies files |
 | `native-host/install.sh` | Registers the host with each browser |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -5,15 +5,21 @@ Protocol: each message is a 4-byte native-endian length followed by UTF-8 JSON.
 The browser starts this process for each request. A request with
 "stream": true gets {"type": "delta", "text": ...} messages while the model
 writes, then one {"type": "done", ...} message.
+
+"copy-file" puts a zip on the clipboard. The request names it, "chunk"
+messages follow with its bytes in base64, then "end"; one reply comes back.
 """
+import base64
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 CLAUDE_BIN = os.environ.get("CLAUDE_BIN", "claude")
 TIMEOUT_S = 240
@@ -151,6 +157,86 @@ def stream(msg):
     return {"type": "done", "ok": True, "summary": text.strip()}
 
 
+ZIP_NAME_RE = re.compile(r"^[^/\\\x00-\x1f.][^/\\\x00-\x1f]{0,150}\.zip$")
+KEEP_COPIES_S = 3600
+
+# The file path is an argument, never part of the script. Reading the URL back
+# waits until the clipboard really holds it: without that, or with
+# writeObjects, it is sometimes left empty when osascript exits.
+MAC_COPY_JS = """
+ObjC.import("AppKit");
+function run(argv) {
+  const board = $.NSPasteboard.generalPasteboard;
+  const type = "public.file-url";
+  const url = $.NSURL.fileURLWithPath(argv[0]).absoluteString;
+  board.clearContents;
+  board.setStringForType(url, type);
+  if (board.stringForType(type).js !== url.js) throw new Error("clipboard refused the file");
+}
+"""
+
+
+def copies_dir():
+    """Private folder for copied files. Pasting reads the file later, so it
+    must outlive this process; old copies go on the next one."""
+    if sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Caches")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    path = os.path.join(base, "wa-superpowers")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    for entry in os.scandir(path):
+        if entry.name.endswith(".zip") and time.time() - entry.stat().st_mtime > KEEP_COPIES_S:
+            os.unlink(entry.path)
+    return path
+
+
+def file_to_clipboard(path):
+    if sys.platform == "darwin":
+        cmd, data = ["osascript", "-l", "JavaScript", "-e", MAC_COPY_JS, path], None
+    else:
+        from pathlib import Path
+        data = (Path(path).as_uri() + "\r\n").encode()
+        if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
+            cmd = ["wl-copy", "--type", "text/uri-list"]
+        elif shutil.which("xclip"):
+            cmd = ["xclip", "-selection", "clipboard", "-t", "text/uri-list"]
+        else:
+            raise RuntimeError("install wl-clipboard or xclip to copy files")
+    # wl-copy and xclip stay in the background to serve the clipboard, so
+    # they must not hold this process's pipes or die with it.
+    proc = subprocess.run(
+        cmd, input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        timeout=15, start_new_session=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"{cmd[0]} exited {proc.returncode}")
+
+
+def copy_file(msg):
+    name = msg.get("name") or ""
+    if not ZIP_NAME_RE.match(name):
+        raise ValueError("invalid file name")
+    path = os.path.join(copies_dir(), name)
+    complete_file = False
+    try:
+        with open(path, "wb") as f:
+            os.chmod(path, 0o600)
+            while True:
+                part = read_message()
+                if part is None:
+                    raise EOFError("the file was cut short")
+                if part.get("type") == "end":
+                    break
+                f.write(base64.b64decode(part["data"]))
+        file_to_clipboard(path)
+        complete_file = True
+    finally:
+        if not complete_file:
+            os.unlink(path)
+    return {"ok": True}
+
+
 def main():
     msg = read_message()
     if msg is None:
@@ -159,6 +245,8 @@ def main():
     try:
         if msg.get("type") == "ping":
             reply = ping()
+        elif msg.get("type") == "copy-file":
+            reply = copy_file(msg)
         elif msg.get("type") == "summarize":
             reply = stream(msg) if streaming else complete(msg)
         else:

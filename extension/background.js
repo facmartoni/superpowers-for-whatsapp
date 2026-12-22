@@ -203,6 +203,36 @@ async function run(msg, onEvent, signal) {
   return { ok: false, error: "unknown request" };
 }
 
+// Puts a file on the clipboard through the native host: browsers do not let
+// extensions copy files. The page sends start, chunk (base64) and end
+// messages, passed on as they are; the host's one reply goes back.
+api.runtime.onConnect.addListener((port) => {
+  if (port.name !== "copy-file") return;
+  const fail = (e) => port.postMessage({ ok: false, error: `Local host unavailable (${e?.message || e || "disconnected"}).` });
+  let native;
+  try {
+    native = api.runtime.connectNative(NATIVE_HOST);
+  } catch (e) {
+    return fail(e);
+  }
+  let open = true;
+  native.onMessage.addListener((m) => {
+    if (open) port.postMessage(m);
+    open = false;
+    native.disconnect();
+  });
+  native.onDisconnect.addListener((p) => {
+    const err = p?.error || api.runtime.lastError;
+    if (open) fail(err);
+    open = false;
+  });
+  port.onMessage.addListener((m) => open && native.postMessage(m));
+  port.onDisconnect.addListener(() => {
+    open = false;
+    native.disconnect();
+  });
+});
+
 // Content scripts open a port per request and get events back on it:
 // delta, reset, then done.
 api.runtime.onConnect.addListener((port) => {

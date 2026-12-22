@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-22
+
+- New button: **Copy last 15 as LLM context**. It copies the last 15
+  messages of the open chat, with photos, videos, voice notes and files, to
+  paste into an LLM. With media you get a zip (transcript plus files),
+  without media plain text.
+- Copying the zip itself needs the native host. Without it, the zip is
+  downloaded and the transcript is copied as text.
+
 ## 0.5.5 - 2026-12-11
 
 - A click outside the summary panel closes it.

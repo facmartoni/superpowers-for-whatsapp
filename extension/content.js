@@ -1036,6 +1036,135 @@
   // The button is fixed, so hide it when the chat scrolls under it.
   document.addEventListener("scroll", () => hideMsgButton(), true);
 
+  // ---------- Copy the last messages as context for an LLM ----------
+
+  const COPY_COUNT = 15;
+  const COPY_LABEL = `Copy last ${COPY_COUNT} as LLM context`;
+  const COPY_TITLE = `Copy the last ${COPY_COUNT} messages, with photos, audio and files, to paste into an LLM`;
+  let copying = false;
+
+  // Asks page.js, which can reach WhatsApp's message store, for the last
+  // messages of the open chat with their media.
+  function exportFromPage(count, onProgress) {
+    return new Promise((resolve, reject) => {
+      const id = crypto.randomUUID();
+      const finish = (settle, value) => {
+        clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        settle(value);
+      };
+      const timer = setTimeout(() => finish(reject, new Error("Reload this tab, then try again.")), 3000);
+      const onMessage = (e) => {
+        const m = e.data;
+        if (e.source !== window || m?.source !== "was-page" || m.id !== id) return;
+        if (m.type === "started") clearTimeout(timer);
+        else if (m.type === "progress") onProgress(m.done, m.total);
+        else if (m.ok) finish(resolve, m);
+        else finish(reject, new Error(m.error));
+      };
+      window.addEventListener("message", onMessage);
+      window.postMessage({ source: "was-content", type: "export", id, count }, location.origin);
+    });
+  }
+
+  function toBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // The native host saves the file and puts it on the clipboard.
+  async function copyFile(name, blob) {
+    const port = api.runtime.connect({ name: "copy-file" });
+    const reply = new Promise((resolve) => {
+      port.onMessage.addListener(resolve);
+      port.onDisconnect.addListener(() => resolve({ ok: false, error: "Extension was reloaded. Reload this tab." }));
+    });
+    try {
+      port.postMessage({ type: "copy-file", name });
+      const size = 3 * 1024 * 1024;
+      for (let at = 0; at < blob.size; at += size) {
+        port.postMessage({ type: "chunk", data: await toBase64(blob.slice(at, at + size)) });
+      }
+      port.postMessage({ type: "end" });
+    } catch {
+      // The port closed early: reply says why.
+    }
+    const res = await reply;
+    port.disconnect();
+    return res;
+  }
+
+  function downloadFile(name, blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // Text only: copied as text. With media: a zip of the transcript and the
+  // files. Without the native host the zip is downloaded instead, and the
+  // clipboard gets the transcript.
+  async function onCopyContext() {
+    if (copying) return;
+    copying = true;
+    const btn = document.querySelector(`#${BAR_ID} .was-context`);
+    const show = (text, title = "") => {
+      btn.querySelector("span").textContent = text;
+      btn.title = title;
+    };
+    btn.disabled = true;
+    show("Copying…");
+    // Start the clipboard write now, while the click still allows it. Its
+    // text arrives later; rejecting it leaves the clipboard alone.
+    let giveText;
+    let dropText;
+    const text = new Promise((resolve, reject) => ((giveText = resolve), (dropText = reject)));
+    const written = navigator.clipboard
+      .write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })])
+      .then(() => null, (e) => e);
+    const writeText = async (t) => {
+      giveText(t);
+      const err = await written;
+      if (err) throw err;
+    };
+    try {
+      const data = await exportFromPage(COPY_COUNT, (done, total) => total && show(`Copying… ${Math.min(done, total)}/${total} files`));
+      if (!data.messages.length) throw new Error("No messages to copy.");
+      const { text: md, files } = globalThis.wasExport.transcript(data);
+      const missing = data.messages.filter((m) => m.media?.missing).length;
+      const note = missing ? ` (${missing} media missing)` : "";
+      if (!files.length) {
+        await writeText(md);
+        show(`Copied as text${note}`);
+      } else {
+        const name = globalThis.wasExport.zipName(data.chat);
+        const zip = await globalThis.wasExport.zip([{ path: "chat.md", blob: new Blob([md]) }, ...files]);
+        const res = await copyFile(name, zip);
+        if (res?.ok) {
+          dropText(new Error("copied as a file"));
+          show(`Copied zip, paste it${note}`);
+        } else {
+          downloadFile(name, zip);
+          await writeText(md);
+          show(`Copied text, zip downloaded${note}`, `${res?.error || ""} Run native-host/install.sh to copy the zip itself.`.trim());
+        }
+      }
+    } catch (e) {
+      dropText(e);
+      show("Copy failed", String(e.message || e));
+      console.warn("[Superpowers for WhatsApp] copy failed:", e);
+    } finally {
+      btn.disabled = false;
+      copying = false;
+      setTimeout(() => !copying && show(COPY_LABEL, COPY_TITLE), 4000);
+    }
+  }
+
   // <input type="datetime-local"> value for a Date, in local time.
   const toLocalInput = (d) =>
     new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -1109,8 +1238,10 @@
       bar = document.createElement("div");
       bar.id = BAR_ID;
       bar.innerHTML = `
+        <button type="button" class="was-context" title="${COPY_TITLE}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">${COPY_LABEL}</span></button>
         <button type="button" class="was-main"></button>
         <button type="button" class="was-date" title="More summary options" aria-label="More summary options" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+      bar.querySelector(".was-context").addEventListener("click", onCopyContext);
       bar.querySelector(".was-main").addEventListener("click", () => onSummarize());
       bar.querySelector(".was-date").addEventListener("click", toggleDatePopover);
       document.body.appendChild(bar);
